@@ -9,7 +9,7 @@ The first migration step is to route **Windows MIDI output through the same Port
 - New shared unit: `units/untPortMIDI.pas`.
 - Windows and Linux output use `untPortMIDI.MidiOutput`.
 - Windows and Linux now use the same PortMidi output implementation.
-- MIDI input now uses a dedicated polling thread for either backend. PortMidi input is read with `Pm_Poll` / `Pm_Read`; RtMidi input uses its C API queue and retrieves complete variable-length messages.
+- MIDI input now uses a dedicated PortMidi polling worker or an application-owned RtMidi worker that manages RtMidi's native callback thread. Both deliver complete variable-length messages.
 - RtMidi output is implemented through the RtMidi C API as well, so the selected backend applies consistently to input and output.
 - Input short-message and SysEx events are queued to the LCL main thread before application callbacks execute. The worker thread never updates GUI controls.
 - PortMidi and RtMidi are dynamically loaded optional libraries. The application offers only the backends whose shared libraries and required API symbols are available.
@@ -30,7 +30,7 @@ PSS-Revive currently has two unrelated transports:
 
 The GUI contains conditional compilation and assumes PortMidi-style return codes even when using the Windows wrapper. A unified backend can reduce platform-specific behavior and make transmission/input fixes testable in one place.
 
-RtMidi provides a C++ API and an upstream C interface (`rtmidi_c.h` / `rtmidi_c.cpp`) specifically intended for language bindings. The C interface exposes device enumeration, open/close, raw-message send, input callbacks and queue-based input. This is preferable to writing a custom C++ ABI bridge for Free Pascal. RtMidi supports Windows Multimedia, Linux ALSA and JACK, and macOS CoreMIDI; available APIs are selected at build time.
+RtMidi provides a C++ API and an upstream C interface (`rtmidi_c.h` / `rtmidi_c.cpp`) specifically intended for language bindings. The C interface exposes device enumeration, open/close, raw-message send and input callbacks. This is preferable to writing a custom C++ ABI bridge for Free Pascal. RtMidi supports Windows Multimedia, Linux ALSA and JACK, and macOS CoreMIDI; available APIs are selected at build time.
 
 ## Source findings: existing transmission defects
 
@@ -63,7 +63,7 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 - Use one `RtMidiOut` object per open output connection and one `RtMidiIn` object per input connection. RtMidi objects each represent a single connection.
 - Use `rtmidi_out_send_message` for both short messages and complete SysEx byte arrays. Pass the exact byte count; do not rely on null termination.
 - Read the wrapper's `ok` / `msg` error state immediately after each operation. Each device object should be used from one thread because the C wrapper clears/frees its last error message on calls.
-- Use a sufficiently large input queue and preserve complete variable-length SysEx messages. Do not impose the old fixed 72-byte input limit.
+- Use RtMidi's callback API to preserve complete variable-length SysEx messages without a fixed receive buffer. Do not impose the old fixed 72-byte input limit.
 - On Linux, ALSA is the default practical backend. JACK should be optional rather than a mandatory dependency.
 - On Windows, initially use RtMidi's Windows Multimedia API for compatibility. Evaluate Windows MIDI Services separately once the baseline path works.
 - RtMidi sends messages immediately and does not provide PortMidi-style timestamp scheduling. PSS-Revive currently sends immediate librarian/editor messages, so this is not a blocker. If timed MIDI playback is added later, scheduling should be implemented as a separate layer.
@@ -105,13 +105,13 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 
 ## Current branch implementation notes
 
-- `untPortMIDI` now owns one PortMidi stream per selected device for both input and output.
+- `untPortMIDI` owns one PortMidi stream per selected output device. Each PortMidi input reader owns its own stream in its worker thread.
 - Opening a second output no longer overwrites the first stream; closing a port closes only that port's handle.
 - Short messages use the requested device's stream.
 - SysEx sending validates all frames before sending and splits concatenated messages at each F7. This is required because a PSS-x80 bank dump is five separate F0...F7 messages in one stream, while PortMidi's SysEx send call sends one message at a time.
 - Invalid device indices, unopened ports, empty streams and malformed/incomplete SysEx return explicit PortMidi errors.
 - `tests/test_portmidi_transport.lpr` exercises nil/empty input, valid single-frame messages, five-frame bank streams, high-bit payload bytes, nested F0 bytes, missing F7 and data preceding F0.
-- GitHub Actions compiles and runs the Pascal transport validation on Linux and builds the official x64 PortMidi DLL on Windows.
+- GitHub Actions compiles and runs the Pascal transport tests on Linux against distro RtMidi 6.0 and a separately built RtMidi 6.1, and builds both official x64 runtime DLLs on Windows.
 - These checks verify compilation, frame validation and DLL production; they do not yet verify a Windows Lazarus application build, actual MIDI loopback transmission or a physical keyboard.
 
 
@@ -147,6 +147,6 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 
 ### Verification status
 
-The Linux CI job compiles the transport and threaded-input units and runs SysEx validation tests. It also checks that both optional runtime libraries can be loaded. The Windows CI job builds the PortMidi and RtMidi x64 DLLs.
+The Linux CI job compiles the transport and threaded-input units, tests invalid-device startup/shutdown, exercises RtMidi output enumeration, and validates SysEx framing. It tests both RtMidi 6.0 (system package) and 6.1 (built from source). The Windows CI job builds the PortMidi and RtMidi x64 DLLs.
 
 These are build/runtime-loader checks, not proof of real MIDI traffic. No MIDI loopback device or physical PSS keyboard has yet been used in CI. Input open/close, actual short messages, large SysEx reception, reconnect behavior and GUI responsiveness still need loopback and hardware verification.
