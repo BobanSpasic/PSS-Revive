@@ -487,7 +487,7 @@ end;
 
 procedure TfrmMain.PaintBenchmarkClick(Sender: TObject);
 const
-  SampleCount = 5;
+  SampleCount = 20;
   WarmupPasses = 2;
   PanelPasses = 20;
   SliderPasses = 10;
@@ -495,18 +495,22 @@ const
   GraphPasses = 20;
 var
   Log: TStringList;
+  SampleTimes: array[1..SampleCount] of QWord;
+  MedianTime, P95Time: QWord;
+  P95Index: Integer;
   I, J, SliderCount, EditCount, OtherCount: Integer;
   T0, Elapsed, Total, Worst: QWord;
   LogName: string;
   C: TControl;
 
   procedure AddTiming(const AName: string; APasses: Integer;
-    ATotalMilliseconds, AWorstMilliseconds: QWord);
+    ATotalMilliseconds, AMedianMilliseconds, AP95Milliseconds,
+    AWorstMilliseconds: QWord);
   begin
-    Log.Add(Format('%s: passes=%d total_ms=%d average_ms=%.3f worst_sample_ms=%d',
+    Log.Add(Format('%s: passes_per_sample=%d total_ms=%d average_ms_per_pass=%.3f median_sample_ms=%d p95_sample_ms=%d worst_sample_ms=%d',
       [AName, APasses, ATotalMilliseconds,
        ATotalMilliseconds / Max(1, APasses * SampleCount),
-       AWorstMilliseconds]));
+       AMedianMilliseconds, AP95Milliseconds, AWorstMilliseconds]));
   end;
 
   procedure RunPanelPass;
@@ -570,11 +574,24 @@ var
         end;
       Elapsed := GetTickCount64 - T0;
       Inc(Total, Elapsed);
+      SampleTimes[I] := Elapsed;
       if Elapsed > Worst then Worst := Elapsed;
       Log.Add(Format('%s sample %d: %d ms', [AName, I, Elapsed]));
       Application.ProcessMessages;
     end;
-    AddTiming(AName, APasses, Total, Worst);
+    // Sort the small sample set to report a median and a useful tail value.
+    for I := 1 to SampleCount - 1 do
+      for J := I + 1 to SampleCount do
+        if SampleTimes[J] < SampleTimes[I] then
+        begin
+          Elapsed := SampleTimes[I];
+          SampleTimes[I] := SampleTimes[J];
+          SampleTimes[J] := Elapsed;
+        end;
+    MedianTime := SampleTimes[(SampleCount + 1) div 2];
+    P95Index := Ceil(SampleCount * 0.95);
+    P95Time := SampleTimes[P95Index];
+    AddTiming(AName, APasses, Total, MedianTime, P95Time, Worst);
     Log.Add('');
   end;
 
