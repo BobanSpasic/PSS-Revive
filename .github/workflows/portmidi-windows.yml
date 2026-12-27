@@ -7,6 +7,10 @@ on:
       - midi-transport-rtmidi-evaluation
     paths:
       - "scripts/build-portmidi-windows.ps1"
+      - "units/untPortMIDI.pas"
+      - "tests/test_portmidi_transport.lpr"
+      - "src/untMain.pas"
+      - "src/prPSS_Revive.lpi"
       - ".github/workflows/portmidi-windows.yml"
 
 jobs:
