@@ -22,3 +22,17 @@ units and the LCL; no form resource file is required.
 Hex input accepts whitespace, commas or semicolons between bytes, with or
 without a `0x` prefix. It supports complete SysEx frames and concatenated
 short MIDI messages. The output port is opened for each SEND operation.
+
+## Windows packaging
+
+From a PowerShell prompt at the repository root:
+
+```powershell
+.\scripts\package-midi-monitor-windows.ps1 -Architecture x64 -BuildBackendDlls
+```
+
+The script builds the Lazarus application, builds the optional PortMidi and
+RtMidi DLLs when requested, and stages the executable plus available DLLs
+together in `tools/midi-monitor/dist/x64`. This keeps each runtime DLL in the
+same directory as the executable that loads it. Use `Win32` for a 32-bit
+Lazarus build.
