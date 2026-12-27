@@ -149,6 +149,11 @@ var
   N: LongInt;
 begin
   Result := False;
+  if not IsValidMidiShortMessage(AStatus, AData1, AData2) then
+  begin
+    FLastError := 'Invalid MIDI short message';
+    Exit;
+  end;
   if (FDevice = nil) or (FOpenIndex < 0) then
   begin
     FLastError := 'RtMidi output port is not open';
