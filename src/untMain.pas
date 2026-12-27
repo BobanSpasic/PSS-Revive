@@ -515,7 +515,9 @@ var
     {$IFDEF WINDOWS}
     QueryPerformanceCounter(Counter);
     QueryPerformanceFrequency(Frequency);
-    Result := (QWord(Counter) * 1000000) div QWord(Frequency);
+    Result := (QWord(Counter) div QWord(Frequency)) * 1000000 +
+      ((QWord(Counter) mod QWord(Frequency)) * 1000000) div
+      QWord(Frequency);
     {$ELSE}
     fpgettimeofday(TV, nil);
     Result := QWord(TV.tv_sec) * 1000000 + QWord(TV.tv_usec);
