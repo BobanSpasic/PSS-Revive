@@ -8,7 +8,11 @@ uses
   Classes, SysUtils, untPortMidiDyn, untRtMidiAPI;
 
 type
-  TMidiInputBackend = (mibPortMidi, mibRtMidi);
+  TMidiInputBackend = (mibPortMidi, mibRtMidi, mibCoreMidi, mibAlsa, mibJack);
+
+function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
+function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
+function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
   TOnMidiInData = procedure(const ADeviceIndex: integer;
     const AStatus, AData1, AData2: byte) of object;
   TOnSysExData = procedure(const ADeviceIndex: integer;
@@ -74,6 +78,40 @@ type
   end;
 
 implementation
+
+function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
+begin
+  case ABackend of
+    mibCoreMidi: Result := 1;
+    mibAlsa: Result := 2;
+    mibJack: Result := 3;
+  else
+    Result := 0;
+  end;
+end;
+
+function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
+begin
+  case ABackend of
+    mibPortMidi: Result := PortMidiAvailable;
+    mibRtMidi: Result := RtMidiAvailable;
+  else
+    Result := RtMidiApiAvailable(RtMidiApiForBackend(ABackend));
+  end;
+end;
+
+function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
+begin
+  case ABackend of
+    mibPortMidi: Result := 'PortMidi';
+    mibRtMidi: Result := 'RtMidi (automatic)';
+    mibCoreMidi: Result := 'CoreMIDI';
+    mibAlsa: Result := 'ALSA Sequencer';
+    mibJack: Result := 'JACK MIDI';
+  else
+    Result := 'Unknown MIDI backend';
+  end;
+end;
 
 const
   MAX_PENDING_EVENTS = 4096;
@@ -517,7 +555,7 @@ begin
   FRtDevice := nil;
   FRtOpened := False;
   FRtCallbackSet := False;
-  FRtDevice := rtmidi_in_create_default();
+  FRtDevice := RtMidiCreateInputForApi(RtMidiApiForBackend(FBackend));
   try
     if (FRtDevice = nil) or (FRtDevice^.Ptr = nil) or (not RtMidiDeviceOK(FRtDevice)) then
     begin
