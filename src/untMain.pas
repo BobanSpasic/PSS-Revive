@@ -327,21 +327,36 @@ implementation
 function SQLiteLibraryAvailable: Boolean;
 var
   LibraryHandle: TLibHandle;
-  LibraryName: string;
+  LibraryNames: array[0..2] of string;
+  I: Integer;
 begin
+  LibraryNames[0] := '';
+  LibraryNames[1] := '';
+  LibraryNames[2] := '';
   {$IFDEF WINDOWS}
-  LibraryName := 'sqlite3.dll';
+  LibraryNames[0] := 'sqlite3.dll';
+  LibraryNames[1] := 'libsqlite3.dll';
   {$ELSE}
     {$IFDEF DARWIN}
-    LibraryName := 'libsqlite3.dylib';
+    LibraryNames[0] := 'libsqlite3.dylib';
+    LibraryNames[1] := '/usr/lib/libsqlite3.dylib';
     {$ELSE}
-    LibraryName := 'libsqlite3.so';
+    LibraryNames[0] := 'libsqlite3.so';
+    LibraryNames[1] := 'libsqlite3.so.0';
     {$ENDIF}
   {$ENDIF}
-  LibraryHandle := Dynlibs.LoadLibrary(LibraryName);
-  Result := LibraryHandle <> Dynlibs.NilHandle;
-  if Result then
-    Dynlibs.UnloadLibrary(LibraryHandle);
+
+  Result := False;
+  for I := Low(LibraryNames) to High(LibraryNames) do
+    if LibraryNames[I] <> '' then
+    begin
+      LibraryHandle := Dynlibs.LoadLibrary(LibraryNames[I]);
+      if LibraryHandle <> Dynlibs.NilHandle then
+      begin
+        Dynlibs.UnloadLibrary(LibraryHandle);
+        Exit(True);
+      end;
+    end;
 end;
 
 { TfrmMain }
