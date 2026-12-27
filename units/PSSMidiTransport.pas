@@ -128,6 +128,11 @@ var
   Err: PmError;
 begin
   Result := False;
+  if not IsValidMidiShortMessage(AStatus, AData1, AData2) then
+  begin
+    FLastError := 'Invalid MIDI short message';
+    Exit;
+  end;
   if FOpenIndex < 0 then
   begin
     FLastError := 'MIDI output port is not open';
