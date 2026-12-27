@@ -90,16 +90,28 @@ begin
     FLastError := 'RtMidi library or a supported platform API is unavailable';
     Exit;
   end;
-  if (ADeviceIndex < 0) or (ADeviceIndex >= FDevices.Count) then Exit;
+  if (ADeviceIndex < 0) or (ADeviceIndex >= FDevices.Count) then
+  begin
+    FLastError := 'RtMidi output device index is invalid';
+    Exit;
+  end;
   FDevice := rtmidi_out_create_default();
   if (FDevice = nil) or (FDevice^.Ptr = nil) or (not RtMidiDeviceOK(FDevice)) then
   begin
+    FLastError := RtMidiErrorText(FDevice);
     Result := False;
     Exit;
   end;
   N := rtmidi_out_get_port_count(FDevice);
-  if (not RtMidiDeviceOK(FDevice)) or (Cardinal(ADeviceIndex) >= N) then
+  if not RtMidiDeviceOK(FDevice) then
   begin
+    FLastError := RtMidiErrorText(FDevice);
+    Close;
+    Exit;
+  end;
+  if Cardinal(ADeviceIndex) >= N then
+  begin
+    FLastError := 'RtMidi output device index is no longer available';
     Close;
     Exit;
   end;
@@ -153,7 +165,13 @@ begin
   else
     N := 3;
   Result := rtmidi_out_send_message(FDevice, @Data[0], N) = 0;
-  if not RtMidiDeviceOK(FDevice) then Result := False;
+  if not RtMidiDeviceOK(FDevice) then
+  begin
+    FLastError := RtMidiErrorText(FDevice);
+    Result := False;
+  end
+  else if not Result then
+    FLastError := 'RtMidi short-message send failed';
 end;
 
 function TRtMidiOutput.SendSysEx(AStream: TMemoryStream): Boolean;
@@ -181,8 +199,17 @@ begin
     while (Offset < Size) and (Data[Offset] <> $F7) do Inc(Offset);
     Inc(Offset);
     if rtmidi_out_send_message(FDevice, @Data[Start], Offset - Start) <> 0 then
+    begin
+      FLastError := RtMidiErrorText(FDevice);
+      if FLastError = 'Unknown RtMidi error' then
+        FLastError := 'RtMidi SysEx send failed';
       Exit;
-    if not RtMidiDeviceOK(FDevice) then Exit;
+    end;
+    if not RtMidiDeviceOK(FDevice) then
+    begin
+      FLastError := RtMidiErrorText(FDevice);
+      Exit;
+    end;
   end;
   Result := True;
 end;
