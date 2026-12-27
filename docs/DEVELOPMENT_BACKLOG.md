@@ -403,3 +403,13 @@ Verification still required:
 - Shared backend selector type is now named `TMidiBackend`, rather than `TMidiInputBackend`, because it is used by input, output, and device-enumeration frontends.
 
 - Added `MidiProtocol.pas` for provider-independent MIDI message and SysEx validation. The RtMidi implementation no longer depends on the PortMidi backend unit.
+
+
+### CI verification — 2026-12-27
+
+- Latest run for this refactor: GitHub Actions run `52158086341` (commit `6dfc08c3f9c31a63eb4d4e3c86c324754013912d`).
+- Reusable package manifest validation passed: all 9 package units resolve.
+- `test-pascal-transport` passed, including the MIDI protocol validation tests, data-integrity tests, backend smoke test, and console MIDI monitor compile/help check.
+- Linux x86-64 ALSA native API build and smoke test passed. The CI runner has no ALSA sequencer device, so this verifies compile and graceful no-device behavior rather than physical MIDI I/O.
+- At the time of this update, Linux ARM64 and Windows x64 backend builds were still running, and macOS CoreMIDI jobs were queued.
+- The Lazarus GUI projects have not yet been built by the IDE; their project paths and unit references were updated and source-checked.

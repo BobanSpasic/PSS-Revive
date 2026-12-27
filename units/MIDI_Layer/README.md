@@ -20,7 +20,7 @@ The reusable MIDI layer lives entirely in `units/MIDI_Layer/`. The Lazarus runti
 - `MidiDeviceFrontend`: backend-neutral input/output device enumeration. This is the public enumeration frontend; applications should not enumerate by calling either vendor API directly.
 - `MidiOutputFrontend`: backend-neutral output facade with a consistent open, send, close, and error API.
 
-The three frontend units (`MidiInputFrontend`, `MidiOutputFrontend`, and `MidiDeviceFrontend`) are peers. Application code should enumerate devices through `TMidiDeviceEnumerator` in `MidiDeviceFrontend`; it should not call vendor API enumeration functions directly. `MidiBackendPortMidiLegacy.pas` is the legacy static-PortMidi compatibility unit and is intentionally excluded from the reusable package.
+The three frontend units (`MidiInputFrontend`, `MidiOutputFrontend`, and `MidiDeviceFrontend`) are peers. They use the shared `TMidiBackend` type from `MidiBackend`, while `MidiProtocol` provides provider-independent message and SysEx validation. The PortMidi and RtMidi implementation units are independent; neither backend depends on the other. Application code should enumerate devices through `TMidiDeviceEnumerator` in `MidiDeviceFrontend`; it should not call vendor API enumeration functions directly. `MidiBackendPortMidiLegacy.pas` is the legacy static-PortMidi compatibility unit and is intentionally excluded from the reusable package.
 
 No PortMidi or RtMidi library is statically linked. Install the runtime library
 for the backend you intend to use; the application can check
