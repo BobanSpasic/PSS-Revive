@@ -1008,6 +1008,10 @@ begin
     cbMidiBackend.Items.Clear;
     if PortMidiAvailable then cbMidiBackend.Items.Add('PortMidi');
     if RtMidiAvailable then cbMidiBackend.Items.Add('RtMidi');
+    cbMidiBackend.Enabled := cbMidiBackend.Items.Count > 0;
+    btRefreshMidi.Enabled := cbMidiBackend.Items.Count > 0;
+    if cbMidiBackend.Items.Count = 0 then
+      lbMidiBackend.Caption := 'No MIDI backend available';
     i := cbMidiBackend.Items.IndexOf(ini.ReadString('MIDIBackend', 'PortMidi'));
     if (i < 0) and (cbMidiBackend.Items.Count > 0) then i := 0;
     cbMidiBackend.ItemIndex := i;
