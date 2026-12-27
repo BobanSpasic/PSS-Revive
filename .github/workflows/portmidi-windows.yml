@@ -103,3 +103,76 @@ jobs:
           path: staging-rtmidi/rtmidi.dll
           if-no-files-found: error
           retention-days: 30
+
+  build-native-midi-apis:
+    name: Build and test ${{ matrix.platform }} native MIDI API
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: Linux x86_64 / ALSA
+            runner: ubuntu-24.04
+            api: ALSA
+          - platform: Linux ARM64 / ALSA
+            runner: ubuntu-24.04-arm
+            api: ALSA
+          - platform: macOS x86_64 / CoreMIDI
+            runner: macos-13
+            api: CORE
+          - platform: macOS ARM64 / CoreMIDI
+            runner: macos-14
+            api: CORE
+    steps:
+      - name: Check out PSS-Revive
+        uses: actions/checkout@v4
+
+      - name: Install Free Pascal and build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fp-compiler fp-units-fcl cmake build-essential libasound2-dev
+
+      - name: Install Free Pascal and build dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew update
+          brew install fpc cmake
+
+      - name: Build RtMidi with the platform-native API
+        run: |
+          git clone --depth 1 --branch 6.1.0 https://github.com/thestk/rtmidi.git build/rtmidi-source
+          if [ "${{ matrix.api }}" = "ALSA" ]; then
+            ALSA=ON
+            CORE=OFF
+          else
+            ALSA=OFF
+            CORE=ON
+          fi
+          cmake -S build/rtmidi-source -B build/rtmidi-native \
+            -DBUILD_SHARED_LIBS=ON \
+            -DRTMIDI_API_ALSA=$ALSA \
+            -DRTMIDI_API_CORE=$CORE \
+            -DRTMIDI_API_JACK=OFF \
+            -DRTMIDI_API_WINMM=OFF \
+            -DRTMIDI_INSTALL=ON \
+            -DCMAKE_INSTALL_PREFIX="$PWD/build/rtmidi-install"
+          cmake --build build/rtmidi-native --parallel
+          cmake --install build/rtmidi-native
+
+      - name: Compile and run MIDI transport tests
+        shell: bash
+        run: |
+          mkdir -p build/pascal-test
+          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_portmidi_transport.lpr
+          fpc -Fu./units -FU./build/pascal-test -FE./build/pascal-test tests/test_data_integrity.lpr
+          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
+          if [ "${{ runner.os }}" = "Linux" ]; then
+            LD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$LD_LIBRARY_PATH" ./build/pascal-test/test_portmidi_transport
+            LD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$LD_LIBRARY_PATH" ./build/pascal-test/test_data_integrity
+            LD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$LD_LIBRARY_PATH" ./build/pascal-test/test_midi_backend_compile
+          else
+            DYLD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$DYLD_LIBRARY_PATH" ./build/pascal-test/test_portmidi_transport
+            DYLD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$DYLD_LIBRARY_PATH" ./build/pascal-test/test_data_integrity
+            DYLD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$DYLD_LIBRARY_PATH" ./build/pascal-test/test_midi_backend_compile
+          fi
