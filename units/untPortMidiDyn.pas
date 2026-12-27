@@ -148,6 +148,12 @@ begin
   begin
     UnloadLibrary(PortMidiHandle);
     PortMidiHandle := dynlibs.NilHandle;
+    Pm_Initialize := nil; Pm_Terminate := nil;
+    Pm_CountDevices := nil; Pm_GetDeviceInfo := nil;
+    Pm_OpenInput := nil; Pm_OpenOutput := nil;
+    Pm_Close := nil; Pm_Poll := nil; Pm_Read := nil;
+    Pm_WriteShort := nil; Pm_WriteSysEx := nil;
+    Pm_GetErrorText := nil;
   end;
 end;
 
