@@ -21,6 +21,7 @@ uses
   untRtMidiAPI,
   untRtMidiOutput,
   untMidiInputThread,
+  untMidiDeviceEnumerator,
   PSSMidiTransport,
   untSysExUtils,
   untSQLProxy,
