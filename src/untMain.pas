@@ -963,6 +963,10 @@ var
   i: integer;
   ini: TMiniINIFile;
 begin
+  // Use a readable point-based application font. TFont.Size lets the LCL
+  // convert points to device pixels for the current platform and DPI.
+  // Custom slider fonts are configured separately and remain unchanged.
+  Font.Size := 10;
   FCriticalSection := SyncObjs.TCriticalSection.Create;
   CurrentBank := 1;
   LoadingBank := False;
