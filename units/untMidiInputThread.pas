@@ -445,6 +445,11 @@ begin
     end;
     FRtOpened := True;
     rtmidi_in_ignore_types(FRtDevice, False, False, False);
+    if not RtMidiDeviceOK(FRtDevice) then
+    begin
+      SetOpenResult(False, RtMidiErrorText(FRtDevice));
+      Exit;
+    end;
     rtmidi_in_set_callback(FRtDevice, @RtMidiInputCallback, Self);
     if not RtMidiDeviceOK(FRtDevice) then
     begin
