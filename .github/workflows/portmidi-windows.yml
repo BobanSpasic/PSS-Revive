@@ -1,0 +1,30 @@
+name: Windows PortMidi runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - midi-transport-rtmidi-evaluation
+    paths:
+      - "scripts/build-portmidi-windows.ps1"
+      - ".github/workflows/portmidi-windows.yml"
+
+jobs:
+  build-portmidi:
+    runs-on: windows-latest
+    steps:
+      - name: Check out PSS-Revive
+        uses: actions/checkout@v4
+
+      - name: Build official PortMidi x64 DLL
+        shell: pwsh
+        run: |
+          ./scripts/build-portmidi-windows.ps1 -Architecture x64 -OutputDirectory ./staging
+
+      - name: Publish PortMidi runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: portmidi-windows-x86_64
+          path: staging/portmidi.dll
+          if-no-files-found: error
+          retention-days: 30
