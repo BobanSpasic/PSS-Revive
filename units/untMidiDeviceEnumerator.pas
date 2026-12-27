@@ -93,7 +93,7 @@ begin
     Exit;
   end;
   try
-    InHandle := rtmidi_in_create_default();
+    InHandle := RtMidiCreateInputForApi(RtMidiApiForBackend(FBackend));
     if (InHandle = nil) or (InHandle^.Ptr = nil) or
       (not RtMidiDeviceOK(InHandle)) then
     begin
@@ -113,7 +113,7 @@ begin
   end;
 
   try
-    OutHandle := rtmidi_out_create_default();
+    OutHandle := RtMidiCreateOutputForApi(RtMidiApiForBackend(FBackend));
     if (OutHandle = nil) or (OutHandle^.Ptr = nil) or
       (not RtMidiDeviceOK(OutHandle)) then
     begin
