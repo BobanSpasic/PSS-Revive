@@ -332,7 +332,7 @@ var
   nibble_hi, nibble_lo, test_byte, header_byte: byte;
   TempParams: TPSSx80_VMEM_Params;
   IsSysEx: boolean;
-  RequiredBytes: integer;
+  RequiredBytes, ChecksumSum: integer;
 begin
   Result := False;
   if not Assigned(aStream) then Exit;
@@ -362,11 +362,13 @@ begin
     else
       aStream.Position := Position;
 
+    ChecksumSum := 0;
     for i := 0 to 32 do
     begin
       nibble_hi := aStream.ReadByte;
       nibble_lo := aStream.ReadByte;
       if (nibble_hi > 15) or (nibble_lo > 15) then Exit;
+      Inc(ChecksumSum, nibble_hi + nibble_lo);
       TempParams.params[i] := (nibble_hi shl 4) or nibble_lo;
     end;
 
@@ -375,6 +377,7 @@ begin
       // Consume the checksum and terminating F7 after the 33 encoded bytes.
       nibble_hi := aStream.ReadByte;
       nibble_lo := aStream.ReadByte;
+      if nibble_hi <> Yamaha7BitChecksumFromSum(ChecksumSum) then Exit;
       if nibble_lo <> $F7 then Exit;
     end;
 
