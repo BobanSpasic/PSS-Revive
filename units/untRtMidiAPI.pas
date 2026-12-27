@@ -99,8 +99,8 @@ begin
   Names[0] := 'rtmidi.dll'; Names[1] := 'librtmidi.dll';
   {$ELSE}
     {$IFDEF DARWIN}
-    Names[0] := 'librtmidi.dylib'; Names[1] := 'librtmidi.8.dylib'; Names[2] := 'librtmidi.7.dylib';
-    Names[2] := 'rtmidi';
+    Names[0] := 'librtmidi.dylib'; Names[1] := 'librtmidi.8.dylib';
+    Names[2] := 'librtmidi.7.dylib'; Names[3] := 'rtmidi';
     {$ELSE}
     Names[0] := 'librtmidi.so'; Names[1] := 'librtmidi.so.8';
     Names[2] := 'librtmidi.so.7'; Names[3] := 'librtmidi.so.6'; Names[4] := 'rtmidi';
@@ -139,7 +139,8 @@ begin
     Assigned(rtmidi_in_set_callback) and Assigned(rtmidi_in_cancel_callback) and
     Assigned(rtmidi_out_create_default) and Assigned(rtmidi_out_free) and
     Assigned(rtmidi_out_get_port_count) and Assigned(rtmidi_out_get_port_name) and
-    Assigned(rtmidi_out_send_message) and Assigned(rtmidi_get_compiled_api);
+    Assigned(rtmidi_out_send_message) and Assigned(rtmidi_get_compiled_api) and
+    Assigned(rtmidi_get_version);
   if not Result then
   begin
     UnloadLibrary(RtMidiLibrary);
@@ -189,11 +190,17 @@ begin
 end;
 
 function RtMidiErrorText(Device: TRtMidiHandle): string;
+var
+  P: PChar;
 begin
-  if (Device <> nil) and (PRtMidiWrapper61(Device)^.Msg <> nil) then
-    Result := StrPas(PRtMidiWrapper61(Device)^.Msg)
-  else
-    Result := 'Unknown RtMidi error';
+  P := nil;
+  if Device <> nil then
+  begin
+    if RtMidiUsesWrapper61 then P := PRtMidiWrapper61(Device)^.Msg
+    else P := PRtMidiWrapper6(Device)^.Msg;
+  end;
+  if P <> nil then Result := StrPas(P)
+  else Result := 'Unknown RtMidi error';
 end;
 
 function RtMidiCheck(Device: TRtMidiHandle; const Operation: string): Boolean;
