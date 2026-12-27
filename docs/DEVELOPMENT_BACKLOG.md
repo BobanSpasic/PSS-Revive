@@ -489,3 +489,26 @@ Verification:
 - Confirmed `VoiceToGUI` and randomization both batch graph refreshes and restore update state in `finally` blocks.
 - Static source checks only. Free Pascal/Lazarus are unavailable here, so compilation and runtime GUI testing have not been performed. No Windows repaint timing or physical MIDI test has been performed.
 - Remaining investigation: Windows child-control repaint cost is not yet optimized. Do not replace EC-Controls or restructure the 70-control editor until a Windows timing profile establishes whether individual control painting, Windows LCL child-window behavior, or another bottleneck dominates.
+
+
+## 2026-12-27 — Interactive GUI paint benchmark
+
+Implemented on `midi-transport-rtmidi-evaluation`:
+
+- Added a **Paint test** toolbutton to the editor toolbar at runtime, avoiding changes to the streamed LFM layout.
+- The button runs warm-up passes followed by 20 measured samples for each benchmark phase:
+  - editor panel invalidation/update;
+  - individual visible `TECSlider` invalidation/update;
+  - all visible direct child editor controls invalidation/update;
+  - envelope graph rebuild plus invalidation/update.
+- Uses a high-resolution counter: Windows QueryPerformanceCounter; Unix gettimeofday. Reports individual sample durations, average time per pass, median, 95th-percentile sample, and worst sample.
+- Logs platform, screen/form/editor dimensions, direct child control counts, test method, and the explicit limitation that application-side LCL repaint/update time is not the same as final compositor/display presentation time.
+- The benchmark does not change slider values, voice/bank data, or MIDI state and does not send MIDI. It saves a timestamped `paint-benchmark-*.log` in the application's existing `PSS Revive` user-data directory and displays the path when complete.
+- The test yields to the LCL message pump between measured samples so the window can continue processing queued UI work.
+
+Verification status:
+
+- Source-level review only. No Free Pascal/Lazarus compiler or Windows runtime is available in this session, so compilation and execution remain unverified.
+- The first returned log should be inspected before drawing conclusions. In particular, the current phases measure synchronous `Invalidate/Update` work; they do not yet measure a synthetic input-event round-trip or the Windows compositor's final presentation latency.
+- If the first run shows that panel invalidation does not cause child-control painting on the target widgetset, the individual-slider and all-control phases remain the more direct per-control repaint measurements.
+- Next: build/run on Windows, collect a baseline log, and refine the benchmark based on actual results. Preserve the current editor and Live Preview behavior.
