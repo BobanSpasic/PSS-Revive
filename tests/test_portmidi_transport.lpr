@@ -29,6 +29,29 @@ var
 begin
   Stream := TMemoryStream.Create;
   try
+    Check(IsValidMidiShortMessage($90, 60, 100),
+      'three-byte channel voice message accepted');
+    Check(IsValidMidiShortMessage($C0, 10, 0),
+      'two-byte program change accepted');
+    Check(IsValidMidiShortMessage($F2, 1, 2),
+      'three-byte song position accepted');
+    Check(IsValidMidiShortMessage($F6, 0, 0),
+      'one-byte tune request accepted');
+    Check(IsValidMidiShortMessage($F8, 0, 0),
+      'MIDI clock accepted');
+    Check(not IsValidMidiShortMessage($90, $80, 0),
+      'channel data byte with high bit set rejected');
+    Check(not IsValidMidiShortMessage($C0, 0, $80),
+      'invalid program change data byte rejected');
+    Check(not IsValidMidiShortMessage($F0, 0, 0),
+      'SysEx start rejected as short message');
+    Check(not IsValidMidiShortMessage($F7, 0, 0),
+      'SysEx end rejected as short message');
+    Check(not IsValidMidiShortMessage($F4, 0, 0),
+      'undefined system common status rejected');
+    Check(not IsValidMidiShortMessage($F9, 0, 0),
+      'undefined real-time status rejected');
+
     Check(ValidateSysExStream(nil) = pmBadPtr, 'nil stream rejected');
 
     Check(ValidateSysExStream(Stream) = pmBadData, 'empty stream rejected');
