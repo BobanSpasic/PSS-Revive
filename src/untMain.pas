@@ -766,22 +766,28 @@ begin
   begin
     if lbFiles.ItemIndex = -1 then exit;
     dmp := TMemoryStream.Create;
-    dmp.Clear;
-    FTmpBank.AppendSysExBankToStream(dmp);
-    for i := 1 to 5 do
-    begin
-      LEDGreen(i);
-      FBank.SetVoiceName(i, FTmpBank.GetVoiceName(i));
+    try
+      FTmpBank.AppendSysExBankToStream(dmp);
+      if not FBank.LoadBankFromStream(dmp, 0) then
+      begin
+        ShowMessage('The selected bank could not be loaded. The current bank was not changed.');
+        Exit;
+      end;
+      for i := 1 to 5 do
+      begin
+        LEDGreen(i);
+        FBank.SetVoiceName(i, FTmpBank.GetVoiceName(i));
+      end;
+      edSlot01.Text := FBank.GetVoiceName(1);
+      edSlot02.Text := FBank.GetVoiceName(2);
+      edSlot03.Text := FBank.GetVoiceName(3);
+      edSlot04.Text := FBank.GetVoiceName(4);
+      edSlot05.Text := FBank.GetVoiceName(5);
+      VoiceToGUI(1);
+      LEDGreen(1);
+    finally
+      dmp.Free;
     end;
-    FBank.LoadBankFromStream(dmp, 0);
-    edSlot01.Text := FBank.GetVoiceName(1);
-    edSlot02.Text := FBank.GetVoiceName(2);
-    edSlot03.Text := FBank.GetVoiceName(3);
-    edSlot04.Text := FBank.GetVoiceName(4);
-    edSlot05.Text := FBank.GetVoiceName(5);
-    dmp.Free;
-    VoiceToGUI(1);
-    LEDGreen(1);
   end;
 
   if Source = lbVoices then
@@ -1072,15 +1078,19 @@ begin
     begin
       if isBank and (i <> -1) then
       begin
-        FBank.LoadBankFromStream(dmp, i);
-        if LoadVoiceNames(itm) then
-          for i := 1 to 5 do
-            FBank.SetVoiceName(i, FTmpBank.GetVoiceName(i));
-        for i := 1 to 5 do
+        if FBank.LoadBankFromStream(dmp, i) then
         begin
-          TLabeledEdit(FindComponent(Format('edSlot%.2d', [i]))).Text :=
-            FBank.GetVoiceName(i);
-        end;
+          if LoadVoiceNames(itm) then
+            for i := 1 to 5 do
+              FBank.SetVoiceName(i, FTmpBank.GetVoiceName(i));
+          for i := 1 to 5 do
+          begin
+            TLabeledEdit(FindComponent(Format('edSlot%.2d', [i]))).Text :=
+              FBank.GetVoiceName(i);
+          end;
+        end
+        else
+          ShowMessage('The saved bank file is invalid or incomplete. The current bank was not changed.');
       end;
     end;
     dmp.Free;
