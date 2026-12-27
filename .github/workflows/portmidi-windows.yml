@@ -15,6 +15,7 @@ on:
       - "units/untMidiInputThread.pas"
       - "tests/test_portmidi_transport.lpr"
       - "tests/test_midi_backend_compile.lpr"
+      - "tests/midi_monitor.lpr"
       - "src/untMain.pas"
       - "src/prPSS_Revive.lpi"
       - ".github/workflows/portmidi-windows.yml"
@@ -38,6 +39,8 @@ jobs:
           ./build/pascal-test/test_portmidi_transport
           fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
           ./build/pascal-test/test_midi_backend_compile
+          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/midi_monitor.lpr
+          ./build/pascal-test/midi_monitor --help
           git clone --depth 1 --branch 6.1.0 https://github.com/thestk/rtmidi.git build/rtmidi-source
           cmake -S build/rtmidi-source -B build/rtmidi-linux -DBUILD_SHARED_LIBS=ON -DRTMIDI_API_ALSA=ON -DRTMIDI_API_JACK=OFF -DRTMIDI_API_CORE=OFF -DRTMIDI_API_WINMM=OFF -DRTMIDI_INSTALL=OFF
           cmake --build build/rtmidi-linux --target rtmidi
