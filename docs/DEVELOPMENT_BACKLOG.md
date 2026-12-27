@@ -369,6 +369,6 @@ Completed on `midi-transport-rtmidi-evaluation`:
 
 Verification still required:
 
-- GitHub Actions must compile the moved units and validate the relocated Lazarus package.
+- GitHub Actions run 133 (`52155726192`) passed the relocated package-manifest validation and all Pascal transport compilation/tests, including the moved units. Linux x86-64 and ARM64 ALSA jobs and the Windows x64 backend build also passed. macOS Intel and Apple Silicon CoreMIDI jobs were still queued at the time of this update.
 - Open/build the PSS-Revive and MIDI monitor Lazarus projects to verify IDE path resolution.
 - Check any downstream applications using the former `units` or `midi` paths; they must add `units/MIDI_Layer` to their search path and open the new package location.
