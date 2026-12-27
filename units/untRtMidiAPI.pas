@@ -73,11 +73,11 @@ begin
   Names[0] := 'rtmidi.dll'; Names[1] := 'librtmidi.dll';
   {$ELSE}
     {$IFDEF DARWIN}
-    Names[0] := 'librtmidi.dylib'; Names[1] := 'librtmidi.7.dylib';
+    Names[0] := 'librtmidi.dylib'; Names[1] := 'librtmidi.8.dylib'; Names[2] := 'librtmidi.7.dylib';
     Names[2] := 'rtmidi';
     {$ELSE}
-    Names[0] := 'librtmidi.so'; Names[1] := 'librtmidi.so.7';
-    Names[2] := 'librtmidi.so.6'; Names[3] := 'rtmidi';
+    Names[0] := 'librtmidi.so'; Names[1] := 'librtmidi.so.8';
+    Names[2] := 'librtmidi.so.7'; Names[3] := 'librtmidi.so.6'; Names[4] := 'rtmidi';
     {$ENDIF}
   {$ENDIF}
   for I := Low(Names) to High(Names) do
