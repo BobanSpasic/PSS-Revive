@@ -850,6 +850,9 @@ end;
 procedure TfrmMain.FormClose(Sender: TObject; var CloseAction: TCloseAction);
 begin
   Unused(CloseAction);
+  StopMidiInput;
+  CloseMidiOutput;
+  FreeAndNil(FRtMidiOutput);
   FreeAndNil(FCriticalSection);
   FTmpVoice.Free;
   FEditVoice.Free;
@@ -867,6 +870,7 @@ begin
   try
     ini := TMiniINIFile.Create;
     ini.LoadFromFile(HomeDir + 'settings.ini');
+    ini.WriteString('MIDIBackend', cbMidiBackend.Text);
     if cbMIDIIn.ItemIndex <> -1 then
       ini.WriteString('MIDIInput', cbMidiIn.Text);
     if cbMidiOut.ItemIndex <> -1 then
@@ -885,19 +889,9 @@ begin
   finally
     ini.Free;
   end;
-  if FMidiIsActive then
-  begin
-    {$IFDEF WINDOWS}
-    MIDI.MidiInput.CloseAll;
-    {$ELSE}
-    untPortMIDI.MidiInput.CloseAll;
-    {$ENDIF}
-    untPortMIDI.MidiOutput.CloseAll;
-
-    CanClose := True;
-  end
-  else
-    CanClose := True;
+  StopMidiInput;
+  CloseMidiOutput;
+  CanClose := True;
 end;
 
 procedure TfrmMain.FormCreate(Sender: TObject);
@@ -944,20 +938,10 @@ begin
   FMidiOutInt := -1;
   FMidiIn := '';
   FMidiOut := '';
-  {$IFDEF WINDOWS}
-  MIDI.MidiInput.OnMidiData := @Self.OnMidiInData;
-  MIDI.MidiInput.OnSysExData := @Self.OnSysExData;
-  {$ENDIF}
-
-  //fill MIDI ports to ComboBoxes
-  cbMidiIn.Items.Clear;
-  cbMidiOut.Items.Clear;
-  {$IFDEF WINDOWS}
-  cbMidiIn.Items.Assign(MIDI.MidiInput.Devices);
-  {$ELSE}
-  cbMidiIn.Items.Assign(untPortMIDI.MidiInput.Devices);
-  {$ENDIF}
-  cbMidiOut.Items.Assign(untPortMIDI.MidiOutput.Devices);
+  FMidiReader := nil;
+  FRtMidiOutput := nil;
+  FLoadingMidiSettings := False;
+  FLastMidiError := '';
 
   //DB Stuff
   DBName := HomeDir + 'PSSSysExDB.sqlite';
@@ -988,34 +972,29 @@ begin
   try
     ini := TMiniINIFile.Create;
     ini.LoadFromFile(HomeDir + 'settings.ini');
-    cbMIDIIn.ItemIndex := cbMidiIn.Items.IndexOf(ini.ReadString('MIDIInput', ''));
+
+    // Populate only backends whose shared libraries are present and usable.
+    FLoadingMidiSettings := True;
+    cbMidiBackend.Items.Clear;
+    if PortMidiAvailable then cbMidiBackend.Items.Add('PortMidi');
+    if RtMidiAvailable then cbMidiBackend.Items.Add('RtMidi');
+    i := cbMidiBackend.Items.IndexOf(ini.ReadString('MIDIBackend', 'PortMidi'));
+    if (i < 0) and (cbMidiBackend.Items.Count > 0) then i := 0;
+    cbMidiBackend.ItemIndex := i;
+    if (i >= 0) and SameText(cbMidiBackend.Text, 'RtMidi') then
+      FMidiBackend := mibRtMidi
+    else
+      FMidiBackend := mibPortMidi;
+    FLoadingMidiSettings := False;
+    RefreshMidiDevices;
+
+    cbMidiIn.ItemIndex := cbMidiIn.Items.IndexOf(ini.ReadString('MIDIInput', ''));
     if cbMidiIn.ItemIndex <> -1 then
-    begin
-      FMidiIn := cbMidiIn.Text;
-      FMidiInInt := cbMidiIn.ItemIndex;
-      try
-        {$IFDEF WINDOWS}
-        MIDI.MidiInput.Open(FMidiInInt);
-        {$ELSE}
-        untPortMIDI.MidiInput.Open(FMidiInInt);
-        {$ENDIF}
-      except
-        on e: Exception do PopUp('Could not open' + #13#10 + 'MIDI Input', 2);
-      end;
-      FMidiIsActive := True;
-    end;
+      cbMidiInChange(Self);
+
     cbMidiOut.ItemIndex := cbMidiOut.Items.IndexOf(ini.ReadString('MIDIOutput', ''));
     if cbMidiOut.ItemIndex <> -1 then
-    begin
-      FMidiOut := cbMidiOut.Text;
-      FMidiOutInt := cbMidiOut.ItemIndex;
-      try
-        untPortMIDI.MidiOutput.Open(FMidiOutInt);
-      except
-        on e: Exception do PopUp('Could not open' + #13#10 + 'MIDI Output', 2);
-      end;
-      FMidiIsActive := True;
-    end;
+      cbMidiOutChange(Self);
     LastSysExOpenDir := ini.ReadString('LastSysExOpenDir', '');
     LastSysExSaveDir := ini.ReadString('LastSysExSaveDir', '');
     LastSysEx := ini.ReadString('LastSysEx', '');
