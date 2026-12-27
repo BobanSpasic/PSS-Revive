@@ -267,6 +267,8 @@ type
     FLastMidiError: string;
     FEditorUpdateDepth: Integer;
     FGraphRefreshPending: Boolean;
+    FBenchmarkButton: TToolButton;
+    procedure PaintBenchmarkClick(Sender: TObject);
     procedure BeginEditorUpdate;
     procedure EndEditorUpdate;
     procedure RequestGraphRefresh;
@@ -480,6 +482,184 @@ begin
     BuildEnvelope(CarrierSRR, C_AR.Position, C_D1R.Position,
       C_D2R.Position, C_D1L.Position, C_SRR.Position, C_off);
   end;
+end;
+
+
+procedure TfrmMain.PaintBenchmarkClick(Sender: TObject);
+const
+  SampleCount = 5;
+  WarmupPasses = 2;
+  PanelPasses = 20;
+  SliderPasses = 10;
+  ControlPasses = 10;
+  GraphPasses = 20;
+var
+  Log: TStringList;
+  I, J, SliderCount, EditCount, OtherCount: Integer;
+  T0, Elapsed, Total, Worst: QWord;
+  LogName: string;
+  C: TControl;
+
+  procedure AddTiming(const AName: string; APasses: Integer;
+    ATotalMilliseconds, AWorstMilliseconds: QWord);
+  begin
+    Log.Add(Format('%s: passes=%d total_ms=%d average_ms=%.3f worst_sample_ms=%d',
+      [AName, APasses, ATotalMilliseconds,
+       ATotalMilliseconds / Max(1, APasses * SampleCount),
+       AWorstMilliseconds]));
+  end;
+
+  procedure RunPanelPass;
+  begin
+    pnBankSlots.Invalidate;
+    pnBankSlots.Update;
+  end;
+
+  procedure RunSliderPass;
+  var
+    K: Integer;
+    Item: TControl;
+  begin
+    for K := 0 to pnBankSlots.ControlCount - 1 do
+    begin
+      Item := pnBankSlots.Controls[K];
+      if (Item is TECSlider) and Item.Visible then
+      begin
+        Item.Invalidate;
+        Item.Update;
+      end;
+    end;
+  end;
+
+  procedure RunAllControlPass;
+  var
+    K: Integer;
+    Item: TControl;
+  begin
+    for K := 0 to pnBankSlots.ControlCount - 1 do
+    begin
+      Item := pnBankSlots.Controls[K];
+      if Item.Visible then
+      begin
+        Item.Invalidate;
+        Item.Update;
+      end;
+    end;
+  end;
+
+  procedure RunGraphPass;
+  begin
+    RefreshGraph;
+    Graph.Invalidate;
+    Graph.Update;
+  end;
+
+  procedure Measure(const AName: string; APasses: Integer;
+    ARunPass: TNotifyEvent);
+  begin
+    Total := 0;
+    Worst := 0;
+    for I := 1 to SampleCount do
+    begin
+      T0 := GetTickCount64;
+      for J := 1 to APasses do ARunPass(Self);
+      Elapsed := GetTickCount64 - T0;
+      Inc(Total, Elapsed);
+      if Elapsed > Worst then Worst := Elapsed;
+      Log.Add(Format('%s sample %d: %d ms', [AName, I, Elapsed]));
+      Application.ProcessMessages;
+    end;
+    AddTiming(AName, APasses, Total, Worst);
+    Log.Add('');
+  end;
+
+  procedure PanelEvent(Sender: TObject);
+  begin
+    RunPanelPass;
+  end;
+
+  procedure SliderEvent(Sender: TObject);
+  begin
+    RunSliderPass;
+  end;
+
+  procedure ControlsEvent(Sender: TObject);
+  begin
+    RunAllControlPass;
+  end;
+
+  procedure GraphEvent(Sender: TObject);
+  begin
+    RunGraphPass;
+  end;
+
+begin
+  if not Assigned(FBenchmarkButton) then Exit;
+  FBenchmarkButton.Enabled := False;
+  Log := TStringList.Create;
+  try
+    Log.Add('PSS-Revive GUI Paint Benchmark');
+    Log.Add('Date/time: ' + DateTimeToStr(Now));
+    Log.Add('Application: ' + Application.ExeName);
+    Log.Add('LCL version: ' + LCLVersion);
+    Log.Add(Format('Screen: %dx%d; form: %dx%d',
+      [Screen.Width, Screen.Height, Width, Height]));
+    Log.Add(Format('Editor panel: %dx%d; direct child controls: %d',
+      [pnBankSlots.Width, pnBankSlots.Height, pnBankSlots.ControlCount]));
+
+    SliderCount := 0;
+    EditCount := 0;
+    OtherCount := 0;
+    for I := 0 to pnBankSlots.ControlCount - 1 do
+    begin
+      C := pnBankSlots.Controls[I];
+      if C is TECSlider then Inc(SliderCount)
+      else if C is TMaskEdit then Inc(EditCount)
+      else Inc(OtherCount);
+    end;
+    Log.Add(Format('Direct children: TECSlider=%d; TMaskEdit=%d; other=%d',
+      [SliderCount, EditCount, OtherCount]));
+    Log.Add('Timing source: SysUtils.GetTickCount64 (milliseconds).');
+    Log.Add('Method: synchronous LCL Invalidate/Update calls; no MIDI is sent.');
+    Log.Add('Note: this measures application-side repaint/update work, not final display presentation or GPU/compositor latency.');
+    Log.Add('');
+
+    // Warm up the widgetset and cached control drawing paths.
+    for I := 1 to WarmupPasses do
+    begin
+      RunPanelPass;
+      RunSliderPass;
+      RunAllControlPass;
+      RunGraphPass;
+    end;
+
+    Measure('Editor panel repaint', PanelPasses, @PanelEvent);
+    Measure('Individual TECSlider repaint', SliderPasses, @SliderEvent);
+    Measure('All direct editor controls repaint', ControlPasses, @ControlsEvent);
+    Measure('Envelope graph rebuild + repaint', GraphPasses, @GraphEvent);
+
+    Log.Add('Benchmark completed. The test did not change slider values, voice data, bank contents, or MIDI state.');
+    LogName := HomeDir + 'paint-benchmark-' +
+      FormatDateTime('yyyymmdd-hhnnss', Now) + '.log';
+    Log.SaveToFile(LogName);
+    ShowMessage('Paint benchmark completed.' + LineEnding +
+      'Log saved to:' + LineEnding + LogName);
+  except
+    on E: Exception do
+    begin
+      Log.Add('BENCHMARK ERROR: ' + E.ClassName + ': ' + E.Message);
+      try
+        LogName := HomeDir + 'paint-benchmark-error-' +
+          FormatDateTime('yyyymmdd-hhnnss', Now) + '.log';
+        Log.SaveToFile(LogName);
+      except
+        // Preserve the original exception if even the diagnostic file fails.
+      end;
+      ShowMessage('Paint benchmark failed: ' + E.Message);
+    end;
+  end;
+  Log.Free;
+  FBenchmarkButton.Enabled := True;
 end;
 
 procedure TfrmMain.btDeleteVoiceDBClick(Sender: TObject);
@@ -941,6 +1121,15 @@ begin
   end;
 
   pcFilesDatabase.ActivePage := tsFiles;
+
+  // Add the diagnostic button without changing the streamed form layout.
+  FBenchmarkButton := TToolButton.Create(Self);
+  FBenchmarkButton.Parent := tbBank;
+  FBenchmarkButton.Style := tbsButton;
+  FBenchmarkButton.Caption := 'Paint test';
+  FBenchmarkButton.Hint := 'Run GUI repaint benchmark and save a diagnostic log';
+  FBenchmarkButton.ShowHint := True;
+  FBenchmarkButton.OnClick := @PaintBenchmarkClick;
 
   FMidiInInt := -1;
   FMidiOutInt := -1;
