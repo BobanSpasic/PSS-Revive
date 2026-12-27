@@ -42,6 +42,7 @@ type
     FPortStream: TPortMidiStream;
     FRtDevice: TRtMidiHandle;
     FRtOpened: Boolean;
+    FRtCallbackSet: Boolean;
     FSysExStream: TMemoryStream;
     FQueueLock: TRTLCriticalSection;
     FPending: TList;
@@ -70,6 +71,25 @@ type
 
 implementation
 
+procedure RtMidiInputCallback(TimeStamp: Double; MessageData: PByte;
+  MessageSize: SizeUInt; UserData: Pointer); cdecl;
+var
+  Reader: TMidiInputReader;
+  Data: array of Byte;
+  I: SizeUInt;
+begin
+  if (UserData = nil) or (MessageData = nil) or (MessageSize = 0) then Exit;
+  if MessageSize > High(SizeInt) then Exit;
+  Reader := TMidiInputReader(UserData);
+  try
+    SetLength(Data, SizeInt(MessageSize));
+    for I := 0 to MessageSize - 1 do Data[I] := MessageData[I];
+    Reader.ProcessRtMessage(Data);
+  except
+    on E: Exception do Reader.QueueError(E.Message);
+  end;
+end;
+
 destructor TMidiQueuedEvent.Destroy;
 begin
   FreeAndNil(Stream);
@@ -96,6 +116,7 @@ begin
   FPortStream := nil;
   FRtDevice := nil;
   FRtOpened := False;
+  FRtCallbackSet := False;
   FSysExStream := nil;
 end;
 
@@ -390,12 +411,11 @@ end;
 procedure TMidiInputReader.RunRtMidi;
 var
   PortCount: Cardinal;
-  MsgSize: SizeUInt;
-  Buffer: array of Byte;
-  Delta: Double;
   PortName: string;
 begin
   FRtDevice := nil;
+  FRtOpened := False;
+  FRtCallbackSet := False;
   FRtDevice := rtmidi_in_create_default();
   try
     if (FRtDevice = nil) or (FRtDevice^.Ptr = nil) or (not FRtDevice^.Ok) then
@@ -410,7 +430,7 @@ begin
       SetOpenResult(False, RtMidiErrorText(FRtDevice));
       Exit;
     end;
-    if Cardinal(FDeviceIndex) >= PortCount then
+    if (FDeviceIndex < 0) or (Cardinal(FDeviceIndex) >= PortCount) then
     begin
       SetOpenResult(False, 'RtMidi input device index is no longer available');
       Exit;
@@ -425,42 +445,34 @@ begin
     end;
     FRtOpened := True;
     rtmidi_in_ignore_types(FRtDevice, False, False, False);
+    rtmidi_in_set_callback(FRtDevice, @RtMidiInputCallback, Self);
+    if not FRtDevice^.Ok then
+    begin
+      SetOpenResult(False, RtMidiErrorText(FRtDevice));
+      Exit;
+    end;
+    FRtCallbackSet := True;
     SetOpenResult(True, '');
 
-    while not Terminated do
-    begin
-      MsgSize := 0;
-      Delta := rtmidi_in_get_message(FRtDevice, nil, @MsgSize);
-      if not FRtDevice^.Ok then
-      begin
-        FErrorText := RtMidiErrorText(FRtDevice);
-        QueueError(FErrorText);
-        Break;
-      end;
-      if MsgSize = 0 then
-      begin
-        Sleep(1);
-        Continue;
-      end;
-      SetLength(Buffer, MsgSize);
-      MsgSize := Length(Buffer);
-      Delta := rtmidi_in_get_message(FRtDevice, @Buffer[0], @MsgSize);
-      if (Delta < 0) or (not FRtDevice^.Ok) then
-      begin
-        FErrorText := RtMidiErrorText(FRtDevice);
-        QueueError(FErrorText);
-        Break;
-      end;
-      SetLength(Buffer, MsgSize);
-      ProcessRtMessage(Buffer);
-    end;
+    // RtMidi owns the native input thread and calls RtMidiInputCallback for
+    // each complete message. This worker remains the lifetime owner of the
+    // C wrapper and performs close/cancel/free on the same thread.
+    while not Terminated do Sleep(10);
   finally
     if FRtDevice <> nil then
     begin
-      if FRtOpened then rtmidi_close_port(FRtDevice);
+      if FRtCallbackSet then
+      begin
+        rtmidi_in_cancel_callback(FRtDevice);
+        FRtCallbackSet := False;
+      end;
+      if FRtOpened then
+      begin
+        rtmidi_close_port(FRtDevice);
+        FRtOpened := False;
+      end;
       rtmidi_in_free(FRtDevice);
       FRtDevice := nil;
-      FRtOpened := False;
     end;
   end;
 end;
