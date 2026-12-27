@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<CONFIG>
+  <Package Version="4">
+    <Name Value="PSSMidiTransport"/>
+    <Type Value="RunTimeOnly"/>
+    <CompilerOptions>
+      <SearchPaths>
+        <OtherUnitFiles Value="."/>
+      </SearchPaths>
+    </CompilerOptions>
+    <Files Count="7">
+      <Item1><Filename Value="untPortMidiDyn.pas"/><UnitName Value="untPortMidiDyn"/></Item1>
+      <Item2><Filename Value="untRtMidiAPI.pas"/><UnitName Value="untRtMidiAPI"/></Item2>
+      <Item3><Filename Value="untPortMIDI.pas"/><UnitName Value="untPortMIDI"/></Item3>
+      <Item4><Filename Value="untRtMidiOutput.pas"/><UnitName Value="untRtMidiOutput"/></Item4>
+      <Item5><Filename Value="untMidiInputThread.pas"/><UnitName Value="untMidiInputThread"/></Item5>
+      <Item6><Filename Value="untMidiDeviceEnumerator.pas"/><UnitName Value="untMidiDeviceEnumerator"/></Item6>
+      <Item7><Filename Value="PSSMidiTransport.pas"/><UnitName Value="PSSMidiTransport"/></Item7>
+    </Files>
+  </Package>
+</CONFIG>
