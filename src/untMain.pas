@@ -659,10 +659,15 @@ begin
 end;
 
 procedure TfrmMain.SendMidiShort(AStatus, AData1, AData2: Byte);
+var
+  Err: TPmError;
 begin
   if FMidiOutInt < 0 then Exit;
   if FMidiBackend = mibPortMidi then
-    untPortMIDI.MidiOutput.Send(FMidiOutInt, AStatus, AData1, AData2)
+  begin
+    Err := untPortMIDI.MidiOutput.SendShort(FMidiOutInt, AStatus, AData1, AData2);
+    if Err <> pmNoError then FLastMidiError := MidiErrorText(Err);
+  end
   else if Assigned(FRtMidiOutput) then
   begin
     if not FRtMidiOutput.SendShort(AStatus, AData1, AData2) then
