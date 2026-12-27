@@ -14,7 +14,7 @@ The current native API integrations use the RtMidi C interface with an explicit 
 | RtMidi (automatic) | RtMidi's compiled default selection | Any platform for which the installed RtMidi library has a working API | Dynamic RtMidi library |
 | ALSA Sequencer | ALSA sequencer | Linux; potentially other systems providing ALSA compatibility | Explicit RtMidi API 2 |
 | CoreMIDI | Apple CoreMIDI | macOS | Explicit RtMidi API 1 |
-| JACK MIDI | JACK MIDI | Linux, macOS, and other systems where JACK is built and running | Explicit RtMidi API 3 |
+| JACK MIDI | JACK MIDI | Linux, macOS, and BSD systems with JACK | Experimental only; hidden from the application until server-startup/error handling is verified |
 
 The application only lists APIs reported by the loaded RtMidi library. An API compiled into the library is not proof that a MIDI device is present; the actual port list may still be empty.
 
@@ -50,7 +50,8 @@ Haiku support is planned, not implemented. It needs a Haiku build runner or VM, 
 - Backend enum values are persisted by display name in `settings.ini`; legacy `RtMidi` settings continue to map to automatic RtMidi selection.
 - The MIDI monitor and editor use the same backend list and mapping helpers.
 - Input callbacks are still normalized through the existing queued GUI delivery path.
-- Explicit ALSA/CoreMIDI/JACK selection currently uses the same RtMidi input/output wrappers as automatic RtMidi selection.
+- Explicit ALSA/CoreMIDI selection uses the same RtMidi input/output wrappers as automatic RtMidi selection.
+- JACK API selection remains in the internal enum for future testing, but is currently marked unavailable to the UI because CI exposed a failure when the JACK server is absent.
 - A native API selection does not bypass shared short-message or SysEx validation.
 - No backend has been verified against physical hardware in this development session.
 
