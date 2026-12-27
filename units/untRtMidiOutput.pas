@@ -5,7 +5,7 @@ unit untRtMidiOutput;
 interface
 
 uses
-  Classes, SysUtils, untRtMidiAPI, untPortMIDI;
+  Classes, SysUtils, untRtMidiAPI, untPortMIDI, untPortMidiDyn;
 
 type
   TRtMidiOutput = class
