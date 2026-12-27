@@ -503,7 +503,7 @@ Implemented on `midi-transport-rtmidi-evaluation`:
   - envelope graph rebuild plus invalidation/update.
 - Uses a high-resolution counter: Windows QueryPerformanceCounter; Unix gettimeofday. Reports individual sample durations, average time per pass, median, 95th-percentile sample, and worst sample.
 - Logs platform, screen/form/editor dimensions, direct child control counts, test method, and the explicit limitation that application-side LCL repaint/update time is not the same as final compositor/display presentation time.
-- The benchmark does not change slider values, voice/bank data, or MIDI state and does not send MIDI. It saves a timestamped `paint-benchmark-*.log` in the application's existing `PSS Revive` user-data directory and displays the path when complete.
+- The synthetic slider phase temporarily changes slider positions to exercise the real `OnChange`/linked-control path, while `LoadingBank` suppresses Live Preview MIDI sends and graph refreshes are batched. Original slider positions are restored in a `finally`-protected cleanup path. Voice/bank data and MIDI state are not changed. The log is saved as a timestamped `paint-benchmark-*.log` in the application's existing `PSS Revive` user-data directory and its path is displayed when complete.
 - The test yields to the LCL message pump between measured samples so the window can continue processing queued UI work.
 
 Verification status:
