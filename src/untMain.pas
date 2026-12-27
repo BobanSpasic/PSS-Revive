@@ -22,7 +22,9 @@ uses
   MidiBackendPortMidiAPI, MidiBackend, MidiInputFrontend, MidiDeviceFrontend, MidiOutputFrontend
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
   untMiniINI, untPopUp, untVMEM_View, untLog, untConversions,
-  untEnvelopeGraph;
+  untEnvelopeGraph
+  {$IFDEF WINDOWS}, Windows{$ENDIF}
+  {$IFDEF UNIX}, Unix{$ENDIF};
 
 type
 
@@ -503,14 +505,31 @@ var
   LogName: string;
   C: TControl;
 
-  procedure AddTiming(const AName: string; APasses: Integer;
-    ATotalMilliseconds, AMedianMilliseconds, AP95Milliseconds,
-    AWorstMilliseconds: QWord);
+  function BenchmarkTimestamp: QWord;
+  {$IFDEF WINDOWS}
+  var Counter, Frequency: Int64;
+  {$ELSE}
+  var TV: TTimeVal;
+  {$ENDIF}
   begin
-    Log.Add(Format('%s: passes_per_sample=%d total_ms=%d average_ms_per_pass=%.3f median_sample_ms=%d p95_sample_ms=%d worst_sample_ms=%d',
-      [AName, APasses, ATotalMilliseconds,
-       ATotalMilliseconds / Max(1, APasses * SampleCount),
-       AMedianMilliseconds, AP95Milliseconds, AWorstMilliseconds]));
+    {$IFDEF WINDOWS}
+    QueryPerformanceCounter(Counter);
+    QueryPerformanceFrequency(Frequency);
+    Result := (QWord(Counter) * 1000000) div QWord(Frequency);
+    {$ELSE}
+    fpgettimeofday(TV, nil);
+    Result := QWord(TV.tv_sec) * 1000000 + QWord(TV.tv_usec);
+    {$ENDIF}
+  end;
+
+  procedure AddTiming(const AName: string; APasses: Integer;
+    ATotalMicroseconds, AMedianMicroseconds, AP95Microseconds,
+    AWorstMicroseconds: QWord);
+  begin
+    Log.Add(Format('%s: passes_per_sample=%d total_us=%d average_us_per_pass=%.1f median_sample_us=%d p95_sample_us=%d worst_sample_us=%d',
+      [AName, APasses, ATotalMicroseconds,
+       ATotalMicroseconds / Max(1, APasses * SampleCount),
+       AMedianMicroseconds, AP95Microseconds, AWorstMicroseconds]));
   end;
 
   procedure RunPanelPass;
@@ -564,7 +583,7 @@ var
     Worst := 0;
     for I := 1 to SampleCount do
     begin
-      T0 := GetTickCount64;
+      T0 := BenchmarkTimestamp;
       for J := 1 to APasses do
         case AMode of
           0: RunPanelPass;
@@ -572,11 +591,11 @@ var
           2: RunAllControlPass;
           3: RunGraphPass;
         end;
-      Elapsed := GetTickCount64 - T0;
+      Elapsed := BenchmarkTimestamp - T0;
       Inc(Total, Elapsed);
       SampleTimes[I] := Elapsed;
       if Elapsed > Worst then Worst := Elapsed;
-      Log.Add(Format('%s sample %d: %d ms', [AName, I, Elapsed]));
+      Log.Add(Format('%s sample %d: %d us', [AName, I, Elapsed]));
       Application.ProcessMessages;
     end;
     // Sort the small sample set to report a median and a useful tail value.
@@ -629,7 +648,7 @@ begin
     end;
     Log.Add(Format('Direct children: TECSlider=%d; TMaskEdit=%d; other=%d',
       [SliderCount, EditCount, OtherCount]));
-    Log.Add('Timing source: SysUtils.GetTickCount64 (milliseconds).');
+    Log.Add('Timing source: QueryPerformanceCounter on Windows; gettimeofday on Unix (microseconds).');
     Log.Add('Method: synchronous LCL Invalidate/Update calls; no MIDI is sent.');
     Log.Add('Note: this measures application-side repaint/update work, not final display presentation or GPU/compositor latency.');
     Log.Add('');
