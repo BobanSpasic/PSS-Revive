@@ -83,8 +83,13 @@ var
   PortName: string;
 begin
   Close;
+  FLastError := '';
   Result := False;
-  if not RtMidiAvailable then Exit;
+  if not RtMidiAvailable then
+  begin
+    FLastError := 'RtMidi library or a supported platform API is unavailable';
+    Exit;
+  end;
   if (ADeviceIndex < 0) or (ADeviceIndex >= FDevices.Count) then Exit;
   FDevice := rtmidi_out_create_default();
   if (FDevice = nil) or (FDevice^.Ptr = nil) or (not RtMidiDeviceOK(FDevice)) then
@@ -132,7 +137,11 @@ var
   N: LongInt;
 begin
   Result := False;
-  if (FDevice = nil) or (FOpenIndex < 0) then Exit;
+  if (FDevice = nil) or (FOpenIndex < 0) then
+  begin
+    FLastError := 'RtMidi output port is not open';
+    Exit;
+  end;
   Data[0] := AStatus;
   Data[1] := AData1;
   Data[2] := AData2;
@@ -153,8 +162,16 @@ var
   Size, Offset, Start: PtrInt;
 begin
   Result := False;
-  if (FDevice = nil) or (FOpenIndex < 0) then Exit;
-  if ValidateSysExStream(AStream) <> pmNoError then Exit;
+  if (FDevice = nil) or (FOpenIndex < 0) then
+  begin
+    FLastError := 'RtMidi output port is not open';
+    Exit;
+  end;
+  if ValidateSysExStream(AStream) <> pmNoError then
+  begin
+    FLastError := 'Invalid or malformed SysEx stream';
+    Exit;
+  end;
   Data := PByte(AStream.Memory);
   Size := AStream.Size;
   Offset := 0;
