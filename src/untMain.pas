@@ -691,6 +691,28 @@ var
     VisibilityCaptured := False;
   end;
 
+  // AGroup: 1 = TECSlider, 2 = TMaskEdit, 3 = all other direct children.
+  // Original visibility is respected, so controls intentionally hidden by
+  // the form are never made visible just for the benchmark.
+  procedure ShowOnlyEditorGroup(AGroup: Integer);
+  var
+    K: Integer;
+    IsInGroup: Boolean;
+  begin
+    if not VisibilityCaptured then Exit;
+    for K := 0 to Length(EditorChildren) - 1 do
+    begin
+      case AGroup of
+        1: IsInGroup := EditorChildren[K] is TECSlider;
+        2: IsInGroup := EditorChildren[K] is TMaskEdit;
+        3: IsInGroup := not (EditorChildren[K] is TECSlider) and
+              not (EditorChildren[K] is TMaskEdit);
+        else IsInGroup := False;
+      end;
+      EditorChildren[K].Visible := SavedVisibility[K] and IsInGroup;
+    end;
+  end;
+
   procedure RunEditPass;
   var
     K: Integer;
@@ -762,6 +784,9 @@ var
           5: RunEditPass;
           6: RunOtherPass;
           7: RunPanelPass;
+          8: RunPanelPass;
+          9: RunPanelPass;
+          10: RunPanelPass;
         end;
       Elapsed := BenchmarkTimestamp - T0;
       Inc(Total, Elapsed);
@@ -841,7 +866,7 @@ begin
     Log.Add('Timing source: QueryPerformanceCounter on Windows; gettimeofday on Unix (microseconds).');
     Log.Add('Method: synchronous LCL Invalidate/Update calls plus synthetic slider changes; MIDI transmission is suppressed.');
     Log.Add('Note: this measures application-side repaint/update work, not final display presentation or GPU/compositor latency.');
-    Log.Add('Panel isolation: a second panel repaint test hides every direct child control; hide/show transitions are excluded from timing.');
+    Log.Add('Panel isolation: panel repaint is measured with all children hidden and with only TECSlider, TMaskEdit, or other direct children visible; visibility transitions are excluded from timing.');
     Log.Add('');
 
     // Warm up the widgetset and cached control drawing paths.
@@ -864,6 +889,33 @@ begin
     try
       for I := 1 to WarmupPasses do RunPanelPass;
       Measure('Editor panel repaint (children hidden)', PanelPasses, 7);
+    finally
+      RestoreEditorChildVisibility;
+    end;
+
+    // Keep one control class visible at a time while invalidating the parent
+    // panel. This separates the cost of each child-control family from the
+    // panel background and from the other child classes.
+    ShowOnlyEditorGroup(1);
+    try
+      for I := 1 to WarmupPasses do RunPanelPass;
+      Measure('Editor panel repaint (TECSlider only visible)', PanelPasses, 8);
+    finally
+      RestoreEditorChildVisibility;
+    end;
+
+    ShowOnlyEditorGroup(2);
+    try
+      for I := 1 to WarmupPasses do RunPanelPass;
+      Measure('Editor panel repaint (TMaskEdit only visible)', PanelPasses, 9);
+    finally
+      RestoreEditorChildVisibility;
+    end;
+
+    ShowOnlyEditorGroup(3);
+    try
+      for I := 1 to WarmupPasses do RunPanelPass;
+      Measure('Editor panel repaint (other controls only visible)', PanelPasses, 10);
     finally
       RestoreEditorChildVisibility;
     end;
