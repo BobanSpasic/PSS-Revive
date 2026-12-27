@@ -119,6 +119,7 @@ Priority: Critical / High. Address these before release packaging.
 |---|---|---|---|
 | G-01 | High | Blocked | Do not remove `ext_units` yet. `src/prPSS_Revive.lpi` still references `../ext_units/versionsupport.pas` and includes `../ext_units` in the unit search path. First identify/migrate that dependency, update the project, and compile. |
 | G-02 | Medium | Open | Audit all remaining legacy MIDI units and project registrations after the output migration; remove only units proven unused. |
+| G-03 | Low | Deferred | Reassess `units/MIDI_Layer/MidiBackendPortMidiLegacy.pas` (renamed from `untLinuxMIDI.pas`) after the remaining legacy MIDI audit and PortMidi output migration. Check all source references, Lazarus project/package registrations, build scripts, and downstream compatibility needs; delete the unit only if it is no longer required. |
 
 ---
 
@@ -413,3 +414,10 @@ Verification still required:
 - Linux x86-64 ALSA native API build and smoke test passed. The CI runner has no ALSA sequencer device, so this verifies compile and graceful no-device behavior rather than physical MIDI I/O.
 - At the time of this update, Linux ARM64 and Windows x64 backend builds were still running, and macOS CoreMIDI jobs were queued.
 - The Lazarus GUI projects have not yet been built by the IDE; their project paths and unit references were updated and source-checked.
+
+
+### Deferred cleanup decision — `MidiBackendPortMidiLegacy.pas`
+
+- Added backlog item G-03 at the user's request.
+- The former `untLinuxMIDI.pas` was renamed to `units/MIDI_Layer/MidiBackendPortMidiLegacy.pas`; it remains excluded from `MidiLayer.lpk` because it depends on the statically linked PortMidi Pascal interface.
+- Do not delete it now. Revisit after G-02 and B-07, then verify source references, project/package registrations, scripts, and downstream compatibility before deciding whether removal is safe.
