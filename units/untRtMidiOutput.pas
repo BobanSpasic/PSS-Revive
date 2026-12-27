@@ -56,7 +56,8 @@ var
 begin
   Close;
   FDevices.Clear;
-  if not RtMidiAvailable then Exit;
+  if (FApi = 0) and (not RtMidiAvailable) then Exit;
+  if (FApi <> 0) and (not RtMidiApiAvailable(FApi)) then Exit;
   D := RtMidiCreateOutputForApi(FApi);
   try
     if (D = nil) or (D^.Ptr = nil) or (not RtMidiDeviceOK(D)) then Exit;
@@ -87,9 +88,10 @@ begin
   Close;
   FLastError := '';
   Result := False;
-  if not RtMidiAvailable then
+  if ((FApi = 0) and (not RtMidiAvailable)) or
+    ((FApi <> 0) and (not RtMidiApiAvailable(FApi))) then
   begin
-    FLastError := 'RtMidi library or a supported platform API is unavailable';
+    FLastError := 'Selected RtMidi API is unavailable in this runtime';
     Exit;
   end;
   if (ADeviceIndex < 0) or (ADeviceIndex >= FDevices.Count) then
