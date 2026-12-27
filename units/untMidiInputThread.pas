@@ -55,6 +55,7 @@ type
     procedure QueueError(const AMessage: string);
     procedure DispatchPending;
     procedure ProcessByte(AValue: Byte);
+    procedure CheckSysExTimeout;
     procedure ProcessRtMessage(const AData: array of Byte);
     procedure ProcessPortMidiEvent(const AMessage: TPmMessage);
     procedure RunPortMidi;
@@ -322,6 +323,16 @@ begin
   end;
 end;
 
+procedure TMidiInputReader.CheckSysExTimeout;
+begin
+  if (FSysExStream <> nil) and
+    ((GetTickCount64 - FSysExStartedAt) > SYSEX_TIMEOUT_MS) then
+  begin
+    FreeAndNil(FSysExStream);
+    QueueError('Timed out while receiving an incomplete SysEx message');
+  end;
+end;
+
 procedure TMidiInputReader.ProcessByte(AValue: Byte);
 var
   S: TMemoryStream;
@@ -333,12 +344,7 @@ begin
     Exit;
   end;
 
-  if (FSysExStream <> nil) and
-    ((GetTickCount64 - FSysExStartedAt) > SYSEX_TIMEOUT_MS) then
-  begin
-    FreeAndNil(FSysExStream);
-    QueueError('Timed out while receiving an incomplete SysEx message');
-  end;
+  CheckSysExTimeout;
 
   if FSysExStream <> nil then
   begin
@@ -469,6 +475,7 @@ begin
   SetOpenResult(True, '');
   while not Terminated do
   begin
+    CheckSysExTimeout;
     PollResult := Pm_Poll(FPortStream);
     if PollResult < 0 then
     begin
