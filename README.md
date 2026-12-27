@@ -65,3 +65,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-rtmidi-windows.ps1 -Arc
 Copy `portmidi.dll` and/or `rtmidi.dll` from the respective output folders beside `PSS_Revive.exe`. Use `-Architecture Win32` only for a 32-bit application build. If only one DLL is installed, only that backend appears in Settings.
 
 Linux, macOS and BSD use the system shared-library search path. Missing optional libraries do not prevent the application from starting. See [the MIDI backend notes](docs/MIDI_BACKEND_EVALUATION.md) for implementation details.
+
+
+## Standalone MIDI monitor
+
+A Lazarus GUI MIDI monitor and sender is available in [tools/midi-monitor](tools/midi-monitor/README.md). It provides an editable hexadecimal transmit pane and a live incoming MIDI pane. On Windows, PortMidi is identified as the Windows Multimedia host backend; optional PortMidi and RtMidi DLLs are loaded from the application directory before the normal DLL search path.
