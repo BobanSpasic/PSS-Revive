@@ -41,8 +41,8 @@ begin
   FBackend := ABackend;
   FDevices := TStringList.Create;
   FOpenIndex := -1;
-  if FBackend = mibRtMidi then
-    FRtOutput := TRtMidiOutput.Create;
+  if FBackend <> mibPortMidi then
+    FRtOutput := TRtMidiOutput.Create(RtMidiApiForBackend(FBackend));
   Refresh;
 end;
 
@@ -72,6 +72,11 @@ begin
   end
   else
   begin
+    if not MidiBackendAvailable(FBackend) then
+    begin
+      FLastError := 'Selected RtMidi API is not available in this runtime';
+      Exit;
+    end;
     FRtOutput.Refresh;
     FDevices.Assign(FRtOutput.Devices);
   end;
