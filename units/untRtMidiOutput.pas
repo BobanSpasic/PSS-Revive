@@ -60,6 +60,7 @@ begin
     if (D = nil) or (D^.Ptr = nil) or (not D^.Ok) then Exit;
     N := rtmidi_out_get_port_count(D);
     if not D^.Ok then Exit;
+    if N > 0 then
     for I := 0 to N - 1 do
     begin
       L := 0;
