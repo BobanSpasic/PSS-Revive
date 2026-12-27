@@ -648,7 +648,7 @@ procedure TfrmMain.SendMidiShort(AStatus, AData1, AData2: Byte);
 begin
   if FMidiOutInt < 0 then Exit;
   if FMidiBackend = mibPortMidi then
-    untPortMIDI.MidiOutput.Send(FMidiOutInt, AStatus, AData1, AData2)
+    SendMidiShort(AStatus, AData1, AData2)
   else if Assigned(FRtMidiOutput) then
   begin
     if not FRtMidiOutput.SendShort(AStatus, AData1, AData2) then
@@ -1221,8 +1221,8 @@ begin
         voiceStream := TMemoryStream.Create;
         FEditVoice.SysExVoiceToStream(CurrentBank, voiceStream);
         frmMIDILog.OutLog('Live preview: ' + StreamToVCEDHex(voiceStream));
-        untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, voiceStream);
-        untPortMIDI.MidiOutput.Send(FMidiOutInt, $C0, 99 + CurrentBank, 0);
+        SendMidiSysEx(voiceStream);
+        SendMidiShort($C0, 99 + CurrentBank, 0);
       finally
         voiceStream.Free;
       end;
@@ -1268,8 +1268,8 @@ begin
         voiceStream := TMemoryStream.Create;
         FEditVoice.SysExVoiceToStream(CurrentBank, voiceStream);
         frmMIDILog.OutLog('Live preview: ' + StreamToVCEDHex(voiceStream));
-        untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, voiceStream);
-        untPortMIDI.MidiOutput.Send(FMidiOutInt, $C0, 99 + CurrentBank, 0);
+        SendMidiSysEx(voiceStream);
+        SendMidiShort($C0, 99 + CurrentBank, 0);
       finally
         voiceStream.Free;
       end;
@@ -1353,7 +1353,7 @@ end;
 procedure TfrmMain.tbbtSendVoiceDumpClick(Sender: TObject);
 var
   bankStream: TMemoryStream;
-  err: PmError;
+  err: TPmError;
 begin
   if FMidiOutInt <> -1 then
   begin
@@ -1361,14 +1361,14 @@ begin
       bankStream := TMemoryStream.Create;
       FBank.SysExBankToStream(bankStream);
       frmMIDILog.OutLog('Send dump: ' + StreamToVCEDHex(bankStream));
-      err := untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, bankStream);
+      err := SendMidiSysEx(bankStream);
       if err = pmNoError then
       begin
         PopUp('Bank sent', PopUpDuration);
       end
       else
         PopUp('Bank sending failed!' + #13 + 'Error message:' +
-          #13 + MidiErrorText(err), PopUpDuration);
+          #13 + FLastMidiError, PopUpDuration);
     finally
       bankStream.Free;
     end;
@@ -1393,9 +1393,9 @@ begin
     aCh := aCh - 1;
     for i := 0 to 8 do
     begin
-      untPortMIDI.MidiOutput.Send(FMidiOutInt, 144 + aCh, notes[i], 100);
+      SendMidiShort(144 + aCh, notes[i], 100);
       sleep(200);
-      untPortMIDI.MidiOutput.Send(FMidiOutInt, 128 + aCh, notes[i], 0);
+      SendMidiShort(128 + aCh, notes[i], 0);
       sleep(50);
     end;
   end
@@ -1450,8 +1450,8 @@ begin
       SQLProxy.GetVoice(ID, dmp);
       FTmpVoice.Load_VMEM_FromStream(dmp, 0);
       FTmpVoice.SysExVoiceToStream(seAutoPreviewBank.Value, voiceStream);
-      untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, voiceStream);
-      untPortMIDI.MidiOutput.Send(FMidiOutInt, $C0, 99 + seAutoPreviewBank.Value, 0);
+      SendMidiSysEx(voiceStream);
+      SendMidiShort($C0, 99 + seAutoPreviewBank.Value, 0);
       frmMIDILog.OutLog('DB Auto-preview: ' + StreamToVCEDHex(voiceStream));
     finally
       dmp.Free;
