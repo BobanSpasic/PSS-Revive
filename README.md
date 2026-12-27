@@ -41,6 +41,10 @@ Please use the builds from David Bannon: https://github.com/davidbannon/libqt5pa
 
 For Linux on 64-bit PC, you'll need libqt5pas1_2.11-1_amd64.deb 
 
+## Reusable MIDI transport library
+
+The MIDI transport is also packaged for reuse by other Free Pascal/Lazarus applications. Open [`midi/PSSMidiTransport.lpk`](midi/PSSMidiTransport.lpk) in Lazarus, add it as a project dependency, and follow the [transport API and threading guide](midi/README.md). The package contains the dynamic PortMidi/RtMidi bindings, output transports, and threaded MIDI input service; it has no dependency on the PSS editor or its GUI forms.
+
 ## MIDI backend selection
 
 Open **Settings → MIDI Backend** to choose PortMidi or RtMidi. The selector contains only backends whose shared library loaded successfully. Input and output use the selected backend consistently.
