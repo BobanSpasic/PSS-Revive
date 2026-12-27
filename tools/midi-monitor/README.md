@@ -10,7 +10,9 @@ A standalone two-pane MIDI monitor and sender.
   PortMidi uses the Windows Multimedia MIDI host interface there. RtMidi is
   offered separately when its runtime DLL is available.
 - Place `portmidi.dll` and/or `rtmidi.dll` next to the application executable
-  on Windows. The transport dynamically loads these optional libraries.
+  on Windows. The transport explicitly checks the executable directory first
+  and then falls back to the normal DLL search path. The provided build scripts
+  create the matching x64 or Win32 runtime DLLs.
 - On Linux, macOS and BSD, PortMidi/RtMidi are offered only when their runtime
   libraries and supported host APIs are present.
 
