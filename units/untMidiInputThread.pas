@@ -566,6 +566,11 @@ var
   PortCount: Cardinal;
   PortName: string;
 begin
+  if not MidiBackendAvailable(FBackend) then
+  begin
+    SetOpenResult(False, 'Selected RtMidi API is unavailable or experimental');
+    Exit;
+  end;
   FRtDevice := nil;
   FRtOpened := False;
   FRtCallbackSet := False;
