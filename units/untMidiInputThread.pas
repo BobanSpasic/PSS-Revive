@@ -89,8 +89,13 @@ var
   I: SizeUInt;
 begin
   if (UserData = nil) or (MessageData = nil) or (MessageSize = 0) then Exit;
-  if MessageSize > High(SizeInt) then Exit;
   Reader := TMidiInputReader(UserData);
+  if MessageSize > MAX_SYSEX_MESSAGE_BYTES then
+  begin
+    Reader.QueueError('RtMidi message exceeded the configured maximum size');
+    Exit;
+  end;
+  if MessageSize > High(SizeInt) then Exit;
   try
     SetLength(Data, SizeInt(MessageSize));
     for I := 0 to MessageSize - 1 do Data[I] := MessageData[I];
