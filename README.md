@@ -14,7 +14,7 @@ Direct editing of the SysEx data:
 - Better Envelope graphics
 
 ## Dependencies
-Windows 64 - SQLite3 (dll included in download)
+Windows 64 - SQLite3 and PortMidi (both DLLs must be beside the executable)
 
 Linux Qt5 - Libc6, sqlite3, portmidi, libQt5Pas
 
@@ -42,5 +42,12 @@ Please use the builds from David Bannon: https://github.com/davidbannon/libqt5pa
 For Linux on 64-bit PC, you'll need libqt5pas1_2.11-1_amd64.deb 
 
 ## Windows notes
-On Windows, the PortMidi library is not used. I did't found any working 64-bit version of portmidi.dll on the internet.
-It means, MIDI on Windows is accessed through native Windows' MultiMedia System (MMSYSTEM).
+MIDI output uses the shared PortMidi transport layer on Windows and Linux. Windows therefore requires a matching-architecture `portmidi.dll` beside `PSS_Revive.exe`. Build it from the official PortMidi v2.0.7 source with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-portmidi-windows.ps1 -Architecture x64
+```
+
+The script places the DLL in `bin\PortMidi\x64`. Copy it beside the application executable for deployment. Use `-Architecture Win32` only for a 32-bit application build.
+
+Windows MIDI input still uses the existing Multimedia System (MMSYSTEM) implementation in this migration step; output is now routed through PortMidi. See [the MIDI backend evaluation](docs/MIDI_BACKEND_EVALUATION.md) for the staged migration plan.
