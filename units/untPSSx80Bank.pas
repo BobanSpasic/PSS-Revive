@@ -37,7 +37,7 @@ type
     function SetVoice(aVoiceNr: integer;
       var FPSSx80Voice: TPSSx80VoiceContainer): boolean;
     function GetVCED(aVoiceNr: integer): TPSSx80_VCED_Params;
-    procedure LoadBankFromStream(var aStream: TMemoryStream; Position: integer);
+    function LoadBankFromStream(var aStream: TMemoryStream; Position: integer): boolean;
     function GetVoiceName(aVoiceNr: integer): string;
     procedure SetVoiceName(aVoiceNr: integer; aName: string);
     function SaveBankToSysExFile(aFile: string): boolean;
@@ -73,73 +73,97 @@ end;
 function TPSSx80BankContainer.GetVoice(aVoiceNr: integer;
   var FPSSx80Voice: TPSSx80VoiceContainer): boolean;
 begin
-  if (aVoiceNr > 0) and (aVoiceNr < 6) then
-  begin
-    if Assigned(FPSSx80BankParams[aVoiceNr]) then
-    begin
-      FPSSx80Voice.Set_VMEM_Params(FPSSx80BankParams[aVoiceNr].Get_VMEM_Params);
-      Result := True;
-    end
-    else
-      Result := False;
-  end
-  else
-    Result := False;
+  Result := False;
+  if (aVoiceNr < Low(FPSSx80BankParams)) or
+    (aVoiceNr > High(FPSSx80BankParams)) then Exit;
+  if not Assigned(FPSSx80Voice) or not Assigned(FPSSx80BankParams[aVoiceNr]) then
+    Exit;
+  FPSSx80Voice.Set_VMEM_Params(FPSSx80BankParams[aVoiceNr].Get_VMEM_Params);
+  FPSSx80Voice.SetVoiceName(FPSSx80BankParams[aVoiceNr].GetVoiceName);
+  Result := True;
 end;
 
 function TPSSx80BankContainer.SetVoice(aVoiceNr: integer;
   var FPSSx80Voice: TPSSx80VoiceContainer): boolean;
 begin
-  if (aVoiceNr > 0) and (aVoiceNr < 6) then
-  begin
-    FPSSx80BankParams[aVoiceNr].Set_VMEM_Params(FPSSx80Voice.Get_VMEM_Params);
-    FPSSx80BankParams[aVoiceNr].FPSSx80_VCED_Params.BANK := aVoiceNr - 1;
-    Result := True;
-  end
-  else
-    Result := False;
+  Result := False;
+  if (aVoiceNr < Low(FPSSx80BankParams)) or
+    (aVoiceNr > High(FPSSx80BankParams)) then Exit;
+  if not Assigned(FPSSx80Voice) or not Assigned(FPSSx80BankParams[aVoiceNr]) then
+    Exit;
+  FPSSx80BankParams[aVoiceNr].Set_VMEM_Params(FPSSx80Voice.Get_VMEM_Params);
+  FPSSx80BankParams[aVoiceNr].SetVoiceName(FPSSx80Voice.GetVoiceName);
+  FPSSx80BankParams[aVoiceNr].FPSSx80_VCED_Params.BANK := aVoiceNr - 1;
+  FPSSx80BankParams[aVoiceNr].FPSSx80_VMEM_Params.BANK := aVoiceNr - 1;
+  Result := True;
 end;
 
-procedure TPSSx80BankContainer.LoadBankFromStream(var aStream: TMemoryStream;
-  Position: integer);
+function TPSSx80BankContainer.LoadBankFromStream(var aStream: TMemoryStream;
+  Position: integer): boolean;
 var
   i: integer;
+  TempVoices: array[1..5] of TPSSx80VoiceContainer;
 begin
-  if (Position < aStream.Size) and ((aStream.Size - Position) >= 360) then   //????
-    aStream.Position := Position
-  else
-    Exit;
-  try
-    for  i := 1 to 5 do
-    begin
-      if assigned(FPSSx80BankParams[i]) then
-      begin
-        FPSSx80BankParams[i].Load_VMEM_FromStream(aStream, aStream.Position);
-        FPSSx80BankParams[i].FPSSx80_VCED_Params.BANK := i - 1;
-        FPSSx80BankParams[i].FPSSx80_VMEM_Params.BANK := i - 1;
-      end;
-    end;
-  except
+  Result := False;
+  if not Assigned(aStream) then Exit;
+  if (Position < 0) or (Position > aStream.Size) then Exit;
+  if (aStream.Size - Position) < (5 * 72) then Exit;
 
+  for i := 1 to 5 do TempVoices[i] := nil;
+  try
+    // Parse all five frames into temporary objects first. The live bank is
+    // changed only after every voice has been read successfully.
+    for i := 1 to 5 do
+    begin
+      TempVoices[i] := TPSSx80VoiceContainer.Create;
+      if not TempVoices[i].Load_VMEM_FromStream(aStream, aStream.Position) then
+        Exit;
+      TempVoices[i].FPSSx80_VCED_Params.BANK := i - 1;
+      TempVoices[i].FPSSx80_VMEM_Params.BANK := i - 1;
+    end;
+
+    for i := 1 to 5 do
+    begin
+      if not Assigned(FPSSx80BankParams[i]) then Exit;
+    end;
+
+    for i := 1 to 5 do
+    begin
+      FPSSx80BankParams[i].Set_VMEM_Params(TempVoices[i].Get_VMEM_Params);
+      FPSSx80BankParams[i].FPSSx80_VCED_Params.BANK := i - 1;
+      FPSSx80BankParams[i].FPSSx80_VMEM_Params.BANK := i - 1;
+    end;
+    Result := True;
+  finally
+    for i := 1 to 5 do
+      TempVoices[i].Free;
   end;
 end;
 
 function TPSSx80BankContainer.GetVoiceName(aVoiceNr: integer): string;
 begin
-  if (aVoiceNr > 0) and (aVoiceNr < 6) then
-    Result := FPSSx80BankParams[aVoiceNr].GetVoiceName
-  else
-    Result := '';
+  Result := '';
+  if (aVoiceNr >= Low(FPSSx80BankParams)) and
+    (aVoiceNr <= High(FPSSx80BankParams)) and
+    Assigned(FPSSx80BankParams[aVoiceNr]) then
+    Result := FPSSx80BankParams[aVoiceNr].GetVoiceName;
 end;
 
 function TPSSx80BankContainer.GetVCED(aVoiceNr: integer): TPSSx80_VCED_Params;
 begin
-  Result := FPSSx80BankParams[aVoiceNr].Get_VCED_Params;
+  FillChar(Result, SizeOf(Result), 0);
+  if (aVoiceNr >= Low(FPSSx80BankParams)) and
+    (aVoiceNr <= High(FPSSx80BankParams)) and
+    Assigned(FPSSx80BankParams[aVoiceNr]) then
+    Result := FPSSx80BankParams[aVoiceNr].Get_VCED_Params;
 end;
 
 procedure TPSSx80BankContainer.SetVoiceName(aVoiceNr: integer; aName: string);
 begin
-  FPSSx80BankParams[aVoiceNr].SetVoiceName(aName);
+  if (aVoiceNr >= Low(FPSSx80BankParams)) and
+    (aVoiceNr <= High(FPSSx80BankParams)) and
+    Assigned(FPSSx80BankParams[aVoiceNr]) then
+    FPSSx80BankParams[aVoiceNr].SetVoiceName(aName);
 end;
 
 function TPSSx80BankContainer.SaveBankToSysExFile(aFile: string): boolean;
