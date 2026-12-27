@@ -20,11 +20,12 @@ uses
   LCLIntf, LazFileUtils, LCLType, MaskEdit, Buttons, AdvLed, LazUTF8,
   TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport,
   MidiBackendPortMidiAPI, MidiBackend, MidiInputFrontend, MidiDeviceFrontend, MidiOutputFrontend
-  , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
+  , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untPSSx80Utils,
   untMiniINI, untPopUp, untVMEM_View, untLog, untConversions,
   untEnvelopeGraph
   {$IFDEF WINDOWS}, Windows{$ENDIF}
-  {$IFDEF UNIX}, Unix{$ENDIF};
+  {$IFDEF UNIX}, Unix{$ENDIF},
+  untUtils;
 
 type
 
