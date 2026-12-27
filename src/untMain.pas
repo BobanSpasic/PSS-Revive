@@ -64,7 +64,6 @@ type
     lbInfo: TLabel;
     lbMod: TLabel;
     lbCredits1: TLabel;
-    lbFontSize: TLabel;
     lbMidiIn: TLabel;
     lbMidiOut: TLabel;
     lbMidiBackend: TLabel;
@@ -115,7 +114,6 @@ type
     pnInfo: TPanel;
     S: TECSlider;
     AMS: TECSlider;
-    seFontSize: TSpinEdit;
     sePopUpDur: TSpinEdit;
     slGen: TShapeLine;
     slMod: TShapeLine;
@@ -229,7 +227,6 @@ type
     procedure SliderLinkedEdit(Sender: TObject);
     procedure SliderChange(Sender: TObject);
     procedure pnSlotClick(Sender: TObject);
-    procedure seFontSizeChange(Sender: TObject);
     procedure sePopUpDurChange(Sender: TObject);
     procedure sgDBBeforeSelection(Sender: TObject; aCol, aRow: integer);
     procedure sgDBClick(Sender: TObject);
@@ -947,7 +944,6 @@ begin
     ini.WriteString('LastSysExOpenDir', LastSysExOpenDir);
     ini.WriteString('LastSysExSaveDir', LastSysExSaveDir);
     ini.WriteString('LastSysEx', LastSysEx);
-    ini.WriteInteger('FontSize', frmMain.Font.Height);
     ini.WriteInteger('PopUpDuration', PopUpDuration);
     ini.WriteInteger('PanelPosition1', pcFilesDatabase.Width);
     ini.WriteInteger('PanelPosition2', pnFileManager.Width);
@@ -1093,10 +1089,8 @@ begin
     LastSysExOpenDir := ini.ReadString('LastSysExOpenDir', '');
     LastSysExSaveDir := ini.ReadString('LastSysExSaveDir', '');
     LastSysEx := ini.ReadString('LastSysEx', '');
-    frmMain.Font.Height := ini.ReadInteger('FontSize', 11);
     PopUpDuration := ini.ReadInteger('PopUpDuration', 2);
     sePopUpDur.Value := PopUpDuration;
-    seFontSize.Value := frmMain.Font.Height;
     pcFilesDatabase.Width := ini.ReadInteger('PanelPosition1', 680);
     pnFileManager.Width := ini.ReadInteger('PanelPosition2', 360);
     frmMain.Width := ini.ReadInteger('PanelPosition3', 1490);
@@ -1513,12 +1507,6 @@ begin
     ShowMessage('Please set-up the MIDI Output first');
     pcFilesDatabase.ActivePage := tsSettings;
   end;
-end;
-
-procedure TfrmMain.seFontSizeChange(Sender: TObject);
-begin
-  frmMain.Font.Height := seFontSize.Value;
-  frmMain.Invalidate;
 end;
 
 procedure TfrmMain.sePopUpDurChange(Sender: TObject);
