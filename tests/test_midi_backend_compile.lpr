@@ -9,6 +9,7 @@ uses
 
 var
   Reader: TMidiInputReader;
+  RtOutput: TRtMidiOutput;
 
 begin
   WriteLn('PortMidi available: ', PortMidiAvailable);
@@ -23,6 +24,14 @@ begin
     WriteLn(StdErr, 'RtMidi runtime was not detected.');
     Halt(3);
   end;
+  RtOutput := TRtMidiOutput.Create;
+  try
+    RtOutput.Refresh;
+    WriteLn('RtMidi output ports: ', RtOutput.Devices.Count);
+  finally
+    RtOutput.Free;
+  end;
+
   Reader := TMidiInputReader.Create(mibPortMidi, 0, -1, nil, nil, nil);
   try
     if Reader.StartAndWait then
