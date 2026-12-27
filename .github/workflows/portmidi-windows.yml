@@ -38,6 +38,10 @@ jobs:
           ./build/pascal-test/test_portmidi_transport
           fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
           ./build/pascal-test/test_midi_backend_compile
+          git clone --depth 1 --branch 6.1.0 https://github.com/thestk/rtmidi.git build/rtmidi-source
+          cmake -S build/rtmidi-source -B build/rtmidi-linux -DBUILD_SHARED_LIBS=ON -DRTMIDI_API_ALSA=ON -DRTMIDI_API_JACK=OFF -DRTMIDI_API_CORE=OFF -DRTMIDI_API_WINMM=OFF -DRTMIDI_INSTALL=OFF
+          cmake --build build/rtmidi-linux --target rtmidi
+          LD_LIBRARY_PATH="$PWD/build/rtmidi-linux:$LD_LIBRARY_PATH" ./build/pascal-test/test_midi_backend_compile
 
   build-portmidi:
     runs-on: windows-latest
