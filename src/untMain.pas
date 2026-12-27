@@ -549,8 +549,11 @@ begin
 
     RequestGraphRefresh;
   finally
-    EndEditorUpdate;
-    LoadingBank := False;
+    try
+      EndEditorUpdate;
+    finally
+      LoadingBank := False;
+    end;
   end;
 
   // Preserve the original single final Live Preview trigger.
@@ -1590,7 +1593,6 @@ var
   dtSgn: integer;
   dtVal: integer;
   i: integer;
-var
   PreviousLoadingBank: Boolean;
 begin
   PreviousLoadingBank := LoadingBank;
@@ -1662,8 +1664,11 @@ begin
   // already equal to the values being loaded.
   RequestGraphRefresh;
   finally
-    EndEditorUpdate;
-    LoadingBank := PreviousLoadingBank;
+    try
+      EndEditorUpdate;
+    finally
+      LoadingBank := PreviousLoadingBank;
+    end;
   end;
 end;
 
