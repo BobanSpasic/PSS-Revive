@@ -25,11 +25,11 @@ uses
 type
   TSQLProxy = class(TPersistent)
   private
-    procedure RefreshGrid(sgDB: TStringGrid; const Filter: string;
-      Filtered: Boolean);
     SQLite3Con: TSQLite3Connection;
     SQLTrans: TSQLTransaction;
     SQLQuery: TSQLQuery;
+    procedure RefreshGrid(sgDB: TStringGrid; const Filter: string;
+      Filtered: Boolean);
   public
     constructor Create;
     destructor Destroy; override;
