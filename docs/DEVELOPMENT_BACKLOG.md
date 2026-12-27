@@ -58,7 +58,9 @@ Priority: Critical / High. Address these before release packaging.
 | B-07 | Medium | Open | Migrate PortMidi output in `PSSMidiTransport` away from legacy `untPortMIDI` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
 | B-08 | Medium | Needs verification | Test and document PortMidi and RtMidi behavior for real-time bytes interleaved with SysEx, running status, one-byte/two-byte messages, and fragmented SysEx. |
 | B-09 | Medium | Needs verification | Verify backend DLL loading, error reporting, architecture matching, and the GitHub Actions artifact/storage workflow on clean Win32 and x64 runners. |
-| B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer, CoreMIDI, and JACK through RtMidi; test on Linux/macOS architectures and keep BSD/Haiku native implementations as follow-up work. |
+| B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer, CoreMIDI, and JACK through RtMidi; test on Linux/macOS architectures. Linux x86-64 and shared Pascal transport CI pass; ARM64/macOS matrix is still running. |
+| B-11 | Medium | Open | Implement and test native BSD MIDI access. Treat FreeBSD raw `/dev/umidi*` and NetBSD/OpenBSD `/dev/rmidiN` / sequencer interfaces as separate targets; do not assume one BSD API. |
+| B-12 | Medium | Open | Implement Haiku native MIDI support through a small C/C++ bridge to the supported MIDI 2Kit API, preserving the shared transport contract. |
 
 # C. Database and resource safety
 
@@ -108,6 +110,7 @@ Priority: Critical / High. Address these before release packaging.
 | F-07 | Medium | Open | Document supported Lazarus/FPC versions, required packages, backend DLLs, and clean installation procedure. |
 | F-08 | Medium | Open | Create versioned release packages with application binaries and the matching optional MIDI backend DLLs. |
 | F-09 | Medium | Open | Add clean-install smoke tests for Win32 and x64. |
+| F-10 | Medium | Open | Expand CI and release packaging to additional OS/CPU targets as toolchains and runners permit, including Windows ARM64, BSD variants, and Haiku. |
 
 # G. Dependency cleanup
 
