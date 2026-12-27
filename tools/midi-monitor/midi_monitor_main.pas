@@ -260,8 +260,9 @@ begin
       if (D <> nil) and (D^.Ptr <> nil) and RtMidiDeviceOK(D) then
       begin
         N := rtmidi_in_get_port_count(D);
-        for I := 0 to N - 1 do
-          FInputBox.Items.Add(RtMidiPortName(D, I));
+        if RtMidiDeviceOK(D) and (N > 0) then
+          for I := 0 to N - 1 do
+            FInputBox.Items.Add(RtMidiPortName(D, I));
       end;
     finally
       if D <> nil then rtmidi_in_free(D);
