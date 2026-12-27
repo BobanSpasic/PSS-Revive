@@ -8,7 +8,12 @@ on:
     paths:
       - "scripts/build-portmidi-windows.ps1"
       - "units/untPortMIDI.pas"
+      - "units/untPortMidiDyn.pas"
+      - "units/untRtMidiAPI.pas"
+      - "units/untRtMidiOutput.pas"
+      - "units/untMidiInputThread.pas"
       - "tests/test_portmidi_transport.lpr"
+      - "tests/test_midi_backend_compile.lpr"
       - "src/untMain.pas"
       - "src/prPSS_Revive.lpi"
       - ".github/workflows/portmidi-windows.yml"
@@ -30,6 +35,8 @@ jobs:
           mkdir -p build/pascal-test
           fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_portmidi_transport.lpr
           ./build/pascal-test/test_portmidi_transport
+          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
+          ./build/pascal-test/test_midi_backend_compile
 
   build-portmidi:
     runs-on: windows-latest
