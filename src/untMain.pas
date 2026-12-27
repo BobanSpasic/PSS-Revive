@@ -554,15 +554,20 @@ var
     Graph.Update;
   end;
 
-  procedure Measure(const AName: string; APasses: Integer;
-    ARunPass: TNotifyEvent);
+  procedure Measure(const AName: string; APasses, AMode: Integer);
   begin
     Total := 0;
     Worst := 0;
     for I := 1 to SampleCount do
     begin
       T0 := GetTickCount64;
-      for J := 1 to APasses do ARunPass(Self);
+      for J := 1 to APasses do
+        case AMode of
+          0: RunPanelPass;
+          1: RunSliderPass;
+          2: RunAllControlPass;
+          3: RunGraphPass;
+        end;
       Elapsed := GetTickCount64 - T0;
       Inc(Total, Elapsed);
       if Elapsed > Worst then Worst := Elapsed;
@@ -573,26 +578,6 @@ var
     Log.Add('');
   end;
 
-  procedure PanelEvent(Sender: TObject);
-  begin
-    RunPanelPass;
-  end;
-
-  procedure SliderEvent(Sender: TObject);
-  begin
-    RunSliderPass;
-  end;
-
-  procedure ControlsEvent(Sender: TObject);
-  begin
-    RunAllControlPass;
-  end;
-
-  procedure GraphEvent(Sender: TObject);
-  begin
-    RunGraphPass;
-  end;
-
 begin
   if not Assigned(FBenchmarkButton) then Exit;
   FBenchmarkButton.Enabled := False;
@@ -601,7 +586,15 @@ begin
     Log.Add('PSS-Revive GUI Paint Benchmark');
     Log.Add('Date/time: ' + DateTimeToStr(Now));
     Log.Add('Application: ' + Application.ExeName);
-    Log.Add('LCL version: ' + LCLVersion);
+    {$IFDEF WINDOWS}
+    Log.Add('Platform: Windows');
+    {$ELSE}
+    {$IFDEF DARWIN}
+    Log.Add('Platform: macOS');
+    {$ELSE}
+    Log.Add('Platform: Unix-like');
+    {$ENDIF}
+    {$ENDIF}
     Log.Add(Format('Screen: %dx%d; form: %dx%d',
       [Screen.Width, Screen.Height, Width, Height]));
     Log.Add(Format('Editor panel: %dx%d; direct child controls: %d',
@@ -633,10 +626,10 @@ begin
       RunGraphPass;
     end;
 
-    Measure('Editor panel repaint', PanelPasses, @PanelEvent);
-    Measure('Individual TECSlider repaint', SliderPasses, @SliderEvent);
-    Measure('All direct editor controls repaint', ControlPasses, @ControlsEvent);
-    Measure('Envelope graph rebuild + repaint', GraphPasses, @GraphEvent);
+    Measure('Editor panel repaint', PanelPasses, 0);
+    Measure('Individual TECSlider repaint', SliderPasses, 1);
+    Measure('All direct editor controls repaint', ControlPasses, 2);
+    Measure('Envelope graph rebuild + repaint', GraphPasses, 3);
 
     Log.Add('Benchmark completed. The test did not change slider values, voice data, bank contents, or MIDI state.');
     LogName := HomeDir + 'paint-benchmark-' +
