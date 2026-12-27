@@ -430,3 +430,19 @@ Verification still required:
 - Corrected the D1L geometry to use its full 0–15 range consistently and removed the arbitrary secondary decay level (12), which produced discontinuities.
 - The graph remains symbolic; no millisecond conversion or precise-timing claim is made.
 - Verification: branch head rechecked at f04b1815cd87e20c9e88fb9fea6f27fbdd9341b8. Source replacement reviewed. No Free Pascal/Lazarus compiler is available in this session, so compilation and GUI rendering remain unverified. Full hardware testing remains deferred until the user tests the completed application.
+
+
+## 2026-12-27 — Independent symbolic envelope stage scaling
+
+Completed on `midi-transport-rtmidi-evaluation`:
+
+- Replaced proportional/normalized allocation of the 256-unit graph width with an independent mapping for each stage:
+  - `width = 12 + 48 * (1 - rate / maximumRate)`
+  - AR, D1R, and D2R use maximum rate 63; RR/SRR use maximum rate 15.
+- Each stage now occupies 12–60 logical units. The four-stage envelope therefore occupies at most 240 units, leaving 16 units of right-side margin in the 256-unit plot.
+- A stage's width now depends only on its own rate. The same parameter value produces the same width in every voice and regardless of the other three rates.
+- Kept the existing modulator/carrier vertical offsets, line series, RR/SRR comparison traces, D1L vertical level mapping, and fixed 256-unit divider. No millisecond conversion or timing accuracy is implied.
+- Extracted the mapping into `units/untEnvelopeGraph.pas` and added `tests/test_envelope_graph.lpr` covering endpoints, clamping, invalid maximum handling, independence, and the 240-unit maximum total.
+- The 100-file PSS-780 ROM voice archive was previously parsed successfully with all 100 checksums valid. Its observed parameter ranges support the selected 0–63 and 0–15 domains; carrier D1L is concentrated at 0–1 and modulator D1L spans 0–13 in that corpus.
+- Deliberately did not change the envelope's vertical topology or infer additional sustain/S behavior from the archive. Those Yamaha-specific semantics require a reliable model reference or comparison with the instrument.
+- Verification: source-level changes committed in three commits. The Pascal regression test was added but could not be compiled or executed in this environment because neither Free Pascal (`fpc`) nor Lazarus build tools (`lazbuild`) are installed. GUI rendering and full hardware testing remain outstanding; the user plans to perform the latter when the software is complete.
