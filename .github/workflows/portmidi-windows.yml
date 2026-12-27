@@ -16,6 +16,7 @@ on:
       - "tests/test_portmidi_transport.lpr"
       - "tests/test_midi_backend_compile.lpr"
       - "tests/midi_monitor.lpr"
+      - "midi/**"
       - "src/untMain.pas"
       - "src/prPSS_Revive.lpi"
       - ".github/workflows/portmidi-windows.yml"
@@ -31,6 +32,20 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y fp-compiler fp-units-fcl libportmidi-dev librtmidi-dev
+
+      - name: Validate reusable Lazarus package manifest
+        run: |
+          python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          package = pathlib.Path('midi/PSSMidiTransport.lpk')
+          root = ET.parse(package).getroot()
+          entries = root.findall('.//Files/*/Filename')
+          assert entries, 'package contains no units'
+          for entry in entries:
+              source = (package.parent / entry.attrib['Value']).resolve()
+              assert source.is_file(), f'missing package unit: {source}'
+          print(f'Validated {len(entries)} reusable transport units')
+          PY
 
       - name: Compile and run transport validation tests
         run: |
