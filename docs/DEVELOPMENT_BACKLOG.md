@@ -336,7 +336,7 @@ Additional CI observations from run 117 (`52154340279`):
 - Fix commit: `b898fdacc88d321add4f04d2daabfb5eb8c8c6a6`.
 - Workflow run 119 (`52154568119`) still crashed in the explicit JACK no-server path, showing that generic error text alone was insufficient.
 - Follow-up commits disable JACK in `MidiBackendAvailable`, exclude JACK-only builds from automatic availability, and guard input/output creation. The internal enum/API mapping remains for later lifecycle testing.
-- The test now asserts that JACK is not advertised and that direct input/output attempts fail safely. Latest verification run: workflow 128 (`52154802973`); the shared Pascal transport test job passed with the JACK guard, while Linux x86-64/ARM64 and macOS CoreMIDI matrix jobs were still running/queued at the time of this update.
+- The test now asserts that JACK is not advertised and that direct input/output attempts fail safely. Latest verification run: workflow 128 (`52154802973`); the shared Pascal transport test job and Linux x86-64 ALSA matrix job passed with the JACK guard; Linux ARM64 was still running and both macOS CoreMIDI jobs were queued at the time of this update.
 
 
 JACK scope adjustment:
