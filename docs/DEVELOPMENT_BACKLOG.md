@@ -58,6 +58,7 @@ Priority: Critical / High. Address these before release packaging.
 | B-07 | Medium | Open | Migrate PortMidi output in `PSSMidiTransport` away from legacy `untPortMIDI` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
 | B-08 | Medium | Needs verification | Test and document PortMidi and RtMidi behavior for real-time bytes interleaved with SysEx, running status, one-byte/two-byte messages, and fragmented SysEx. |
 | B-09 | Medium | Needs verification | Verify backend DLL loading, error reporting, architecture matching, and the GitHub Actions artifact/storage workflow on clean Win32 and x64 runners. |
+| B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer, CoreMIDI, and JACK through RtMidi; test on Linux/macOS architectures and keep BSD/Haiku native implementations as follow-up work. |
 
 # C. Database and resource safety
 
@@ -273,3 +274,41 @@ At the start of the next session:
 3. Check whether any tasks have already been completed since this file was last updated.
 4. Start with A-01 and A-02, but verify A-02 against a trusted checksum reference before changing it.
 5. After each implementation batch, update statuses, add commit hashes and verification results to the progress log, and commit this file with the code changes.
+
+
+## 2026-12-27 — Native MIDI backend integration batch
+
+Working branch: `midi-transport-rtmidi-evaluation`
+
+Implemented source changes:
+
+- Extended the shared backend selection with explicit CoreMIDI, ALSA Sequencer, and JACK choices while retaining PortMidi and automatic RtMidi.
+- Added dynamic bindings for RtMidi's API-specific C constructors (`rtmidi_in_create` and `rtmidi_out_create`) and per-API compiled-backend detection.
+- Updated MIDI input, device enumeration, output transport, editor backend dropdown, and standalone MIDI monitor to use the selected API consistently.
+- Preserved the legacy `RtMidi` settings value by mapping it to automatic RtMidi selection.
+- Added regression assertions for the native API ID mapping and backend display-name mapping.
+- Added a Linux x86-64/ARM64 ALSA and macOS x86-64/ARM64 CoreMIDI CI matrix that builds RtMidi 6.1 against the platform-native API and compiles/runs the Pascal transport tests.
+- Added `docs/MIDI_BACKENDS.md` documenting the current API choices, architecture targets, BSD differences, and Haiku roadmap.
+
+Relevant commits:
+- RtMidi explicit API bindings: `e6e6e8a49c27279ea42526cd7955c78a2c07f358`
+- Backend enum and API mapping: `841a14011840c68da167f4d1b1073b97300f21aa`
+- Backend-name mapping: `36ff328adb2490ce9a88e3e15ed3ebbb5a2ca6a1`
+- Device enumeration API selection: `ae41cfe9fad5f1054455bc67d1fb7e05d73c799a`
+- RtMidi output API selection: `6ce03f4557f018021ef6a2e60b7704ed18f4e833`
+- Unified output selection: `8afbb8dd03bccecbc4bdc75ad97baa59375f150c`
+- Editor backend list: `68b99eba85c201ad41080c5b3421b6455c293115`
+- MIDI monitor backend list: `bd30c6d72c0378df09d86ed69cb88d68135bf0f1`
+- API mapping tests: `f2f1f65dde0a18ddd8e1bdc0b4d3a413a9502665`
+- Native API CI matrix: `f7aa45a22a56b4a3cdbd208ad4e1f0f5a0117ff6`
+- Platform/backend documentation: `85daf1e3169ba7c619ce8cf78b40b860a70e26ac`
+
+Verification and remaining work:
+
+- Source changes are committed, but the new Linux/macOS CI matrix has not yet been observed running. Do not mark B-10 Done until CI succeeds.
+- No local Free Pascal compiler or Lazarus build is available in this session; no local compilation was performed.
+- No ALSA/CoreMIDI/JACK hardware test has been performed.
+- The RtMidi explicit API C functions must be checked against the exact RtMidi shared-library ABI shipped in each target package.
+- BSD is not implemented as a distinct native backend. FreeBSD's raw `/dev/umidi*` interface and NetBSD/OpenBSD `rmidi`/sequencer interfaces differ; JACK/PortMidi remain fallback options where built and installed.
+- Haiku is planned around a native MIDI 2Kit bridge; it is not implemented.
+- Further work: improve API capability reporting per platform, validate dynamic library search/version handling, add clean-install package jobs, then implement/test BSD and Haiku backends separately.
