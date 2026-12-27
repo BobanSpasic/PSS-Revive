@@ -36,6 +36,7 @@ type
     btDeleteVoiceDB: TButton;
     btStore: TButton;
     btRandomize: TButton;
+    btRefreshMidi: TButton;
     CarrierRR: TLineSeries;
     CarrierSRR: TLineSeries;
     cbAutoPreview: TCheckBox;
@@ -202,6 +203,7 @@ type
     procedure cbMidiInChange(Sender: TObject);
     procedure cbMidiOutChange(Sender: TObject);
     procedure cbMidiBackendChange(Sender: TObject);
+    procedure btRefreshMidiClick(Sender: TObject);
     procedure cbShowLogChange(Sender: TObject);
     procedure C_LKSChange(Sender: TObject);
     procedure edSlotChange(Sender: TObject);
@@ -681,6 +683,19 @@ begin
   cbMidiIn.ItemIndex := -1;
   cbMidiOut.ItemIndex := -1;
   RefreshMidiDevices;
+end;
+
+procedure TfrmMain.btRefreshMidiClick(Sender: TObject);
+var
+  OldInput, OldOutput: string;
+begin
+  OldInput := FMidiIn;
+  OldOutput := FMidiOut;
+  RefreshMidiDevices;
+  cbMidiIn.ItemIndex := cbMidiIn.Items.IndexOf(OldInput);
+  if cbMidiIn.ItemIndex >= 0 then cbMidiInChange(Self);
+  cbMidiOut.ItemIndex := cbMidiOut.Items.IndexOf(OldOutput);
+  if cbMidiOut.ItemIndex >= 0 then cbMidiOutChange(Self);
 end;
 
 procedure TfrmMain.cbMidiInChange(Sender: TObject);
