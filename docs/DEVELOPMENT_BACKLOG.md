@@ -42,7 +42,7 @@ Priority: Critical / High. Address these before release packaging.
 | A-06 | High | Needs verification | Inspect the received-voice GUI refresh condition. Review suggests an editor refresh may be gated on receiving voice 5. Confirm intended behavior for all voice slots and fix if necessary. |
 | A-07 | High | Needs verification | Harden `Load_VMEM_FromStream` bounds checks. Validate remaining bytes before every read and reject truncated or oversized input cleanly. |
 | A-08 | High | Needs verification | Make bank loading transactional at the application level: validate the complete input before modifying live bank state; report errors instead of silently suppressing exceptions; avoid partial updates. |
-| A-09 | High | Needs verification | Validate SysEx framing, payload length, 7-bit data constraints, and checksum before accepting voice/bank data. Preserve unknown/reserved VMEM bits when valid. |
+| A-09 | High | Needs verification | Incoming single-voice frames now validate the PSS-x80 header, 7-bit nibble payload, Yamaha checksum, and terminating F7 before changing voice state; bank loading inherits these checks for all five frames. Preserve unknown/reserved VMEM bits when valid. Further malformed-frame and fixture tests remain. |
 | A-10 | Medium | Needs verification | Add bounds validation to all public bank accessors and voice-index operations. |
 
 # B. MIDI transport and monitor reliability
@@ -219,6 +219,22 @@ Verification status:
 - B-01 still needs stress tests for queue saturation, SysEx timeout, and callback shutdown races.
 - B-02 still needs backend-level tests using both PortMidi and RtMidi on actual output devices.
 - C-03 still needs a database integration test and Lazarus compile verification.
+
+## 2026-12-27 — Fourth implementation batch
+
+- A-09: `Load_VMEM_FromStream` now verifies the checksum byte against the sum of all transmitted nibble bytes before accepting a SysEx voice frame. `ContainsPSSx80Voice` rejects bank identifiers outside 0..4. Commits: `c60f6a24c342a3304a82145f25a7102c752f068c`, `eb3a12f65764fdd981431052d9a045f9e3654b0e`.
+- B-01: Added an early RtMidi callback message-size guard, preventing oversized native callback buffers from being copied into an unbounded Pascal array. Commit: `0fe7724bf9a8cd2e5341344945fa783cb2c5b11c`.
+- C-03: Hardened the vacuum finally path so the SQLite connection is restored even if dataset creation or VACUUM fails. Added exception-safe cleanup for voice hash/checksum temporary streams. Commits: `ca7e5bb7c1799e29c7e7a6b98abc211d65f1ed61`, `e54109907cc906fa1d28d95fd210be8d63a7e9ed`.
+- B-01/B-02/C-03: Added the corresponding units to the CI workflow path filters so future changes trigger the Pascal test workflow. Commit: `35d1ce58fc333576f8df2606bb6db4789efb8381`.
+- B-02: Corrected the program-change invalid-data test to test Data1 (the second data byte is not part of a two-byte program-change message). Commit: `03fbc9c99a3c9a7b381755f8800cd2a70fbb97ed`.
+- C-03: Query refresh now closes the active SQL query before replacing its SQL text. Commit: `6d8702f5151450b59e2e48c1777c3c2f09cbced3`.
+
+Verification status:
+- No compiler or Lazarus build has been run locally.
+- The GitHub Actions workflow still has no visible run for the recent commit SHAs. All Pascal changes remain uncompiled/unexecuted until a workflow run is available.
+- A-09 now validates checksums in the voice loader, but the parser still needs an independent corpus test with known-good and intentionally corrupted PSS-x80 SysEx files.
+- B-01 needs stress tests and concurrency/lifecycle verification; limits are currently constants (4096 events, 16 MiB queued SysEx, 1 MiB per message, 30-second incomplete-message timeout).
+- C-03 is substantially improved but still needs a database integration test, and the GUI grid exception path should be exercised under Lazarus.
 
 # How to continue
 
