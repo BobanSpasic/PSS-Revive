@@ -1001,7 +1001,7 @@ begin
 
   pcFilesDatabase.ActivePage := tsFiles;
 
-  tbBank.ShowCaptions := True;
+  tbBank.ShowCaptions := False;
   tbbtSaveBank.Caption := 'Save bank';
   tbStoreToDB.Caption := 'Add to DB';
 
