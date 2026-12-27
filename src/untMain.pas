@@ -723,7 +723,6 @@ begin
   if FMidiReader.StartAndWait then
   begin
     if Assigned(frmMIDILog) then frmMIDILog.InLog('Opened ' + cbMidiBackend.Text + ' input: ' + FMidiIn);
-    FMidiIsActive := True;
   end
   else
   begin
@@ -967,7 +966,6 @@ begin
 
   pcFilesDatabase.ActivePage := tsFiles;
 
-  FMidiIsActive := False;
   FMidiInInt := -1;
   FMidiOutInt := -1;
   FMidiIn := '';
