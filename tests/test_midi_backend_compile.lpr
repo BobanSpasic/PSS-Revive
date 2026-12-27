@@ -10,5 +10,15 @@ uses
 begin
   WriteLn('PortMidi available: ', PortMidiAvailable);
   WriteLn('RtMidi available: ', RtMidiAvailable);
-  WriteLn('Threaded input backends compile and initialize.');
+  if not PortMidiAvailable then
+  begin
+    WriteLn(StdErr, 'PortMidi runtime was not detected.');
+    Halt(2);
+  end;
+  if not RtMidiAvailable then
+  begin
+    WriteLn(StdErr, 'RtMidi runtime was not detected.');
+    Halt(3);
+  end;
+  WriteLn('Both MIDI runtimes detected; threaded input units initialized.');
 end.
