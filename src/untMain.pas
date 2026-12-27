@@ -669,22 +669,6 @@ var
     SliderValuesCaptured := False;
   end;
 
-  procedure RunTypedControlPass(AClass: TClass);
-  var
-    K: Integer;
-    Item: TControl;
-  begin
-    for K := 0 to pnBankSlots.ControlCount - 1 do
-    begin
-      Item := pnBankSlots.Controls[K];
-      if Item.Visible and (Item.ClassType = AClass) then
-      begin
-        Item.Invalidate;
-        Item.Update;
-      end;
-    end;
-  end;
-
   procedure RunEditPass;
   var
     K: Integer;
@@ -719,12 +703,14 @@ var
   end;
 
   procedure RunAllControlPass;
+  var
+    K: Integer;
   begin
-    for I := 0 to pnBankSlots.ControlCount - 1 do
-      if pnBankSlots.Controls[I].Visible then
+    for K := 0 to pnBankSlots.ControlCount - 1 do
+      if pnBankSlots.Controls[K].Visible then
       begin
-        pnBankSlots.Controls[I].Invalidate;
-        pnBankSlots.Controls[I].Update;
+        pnBankSlots.Controls[K].Invalidate;
+        pnBankSlots.Controls[K].Update;
       end;
   end;
 
