@@ -646,7 +646,7 @@ begin
     FMidiOut := cbMidiOut.Text;
     FMidiOutInt := cbMidiOut.ItemIndex;
     err := untPortMIDI.MidiOutput.Open(FMidiOutInt);
-    if (err = 0) or (err = 1) then
+    if err = pmNoError then
     begin
       frmMIDILog.OutLog('Opening port ' + IntToStr(FMidiOutInt) + ' successful');
       FMidiIsActive := True;
