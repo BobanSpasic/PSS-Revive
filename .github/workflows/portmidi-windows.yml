@@ -121,10 +121,10 @@ jobs:
             runner: ubuntu-24.04-arm
             api: ALSA
           - platform: macOS x86_64 / CoreMIDI
-            runner: macos-13
+            runner: macos-15-intel
             api: CORE
           - platform: macOS ARM64 / CoreMIDI
-            runner: macos-14
+            runner: macos-15
             api: CORE
     steps:
       - name: Check out PSS-Revive
