@@ -29,7 +29,7 @@ jobs:
       - name: Install Free Pascal and PortMidi development library
         run: |
           sudo apt-get update
-          sudo apt-get install -y fp-compiler libportmidi-dev librtmidi-dev
+          sudo apt-get install -y fp-compiler fp-units-fcl libportmidi-dev librtmidi-dev
 
       - name: Compile and run transport validation tests
         run: |
