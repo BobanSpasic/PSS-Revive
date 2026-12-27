@@ -102,7 +102,9 @@ var
 begin
   Result := False;
   {$IFDEF WINDOWS}
-  Names[0] := 'portmidi.dll'; Names[1] := 'libportmidi.dll';
+  Names[0] := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'portmidi.dll';
+  Names[1] := IncludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0))) + 'libportmidi.dll';
+  Names[2] := 'portmidi.dll'; Names[3] := 'libportmidi.dll';
   {$ELSE}
     {$IFDEF DARWIN}
     Names[0] := 'libportmidi.dylib';
