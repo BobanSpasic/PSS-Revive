@@ -54,7 +54,9 @@ type
     procedure Close(const aDeviceIndex: integer); override;
     function SendSysEx(const aDeviceIndex: integer;
       const aStream: TMemoryStream): PmError;
-    function Send(aDeviceIndex: integer; MidiMessage: byte;
+    procedure Send(aDeviceIndex: integer; MidiMessage: byte;
+      Data1: byte; Data2: byte);
+    function SendShort(aDeviceIndex: integer; MidiMessage: byte;
       Data1: byte; Data2: byte): PmError;
   end;
 
@@ -221,8 +223,9 @@ end;
 function TMidiOutput.SendSysEx(const aDeviceIndex: integer;
   const aStream: TMemoryStream): PmError;
 var
-  Buffer: PByte;
+  Data: PByte;
   DataSize: PtrInt;
+  Offset, MessageStart: PtrInt;
 begin
   if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FOutStream)) then
     Exit(pmInvalidDeviceId);
@@ -230,24 +233,48 @@ begin
     Exit(pmInvalidDeviceId);
   if aStream = nil then
     Exit(pmBadPtr);
-  if aStream.Size <= 0 then
-    Exit(pmBadData);
-  if aStream.Size > High(LongInt) then
-    Exit(pmBufferTooSmall);
-
   DataSize := aStream.Size;
-  GetMem(Buffer, DataSize + 1);
-  try
-    FillChar(Buffer^, DataSize + 1, 0);
-    aStream.Position := 0;
-    aStream.ReadBuffer(Buffer^, DataSize);
-    Result := Pm_WriteSysEx(FOutStream[aDeviceIndex], 0, PChar(Buffer));
-  finally
-    FreeMem(Buffer);
+  if DataSize <= 0 then
+    Exit(pmBadData);
+  Data := PByte(aStream.Memory);
+
+  // Validate the complete concatenated stream before transmitting anything.
+  // PSS banks contain five independent F0...F7 messages, not one long frame.
+  Offset := 0;
+  while Offset < DataSize do
+  begin
+    if Data[Offset] <> $F0 then
+      Exit(pmBadData);
+    Inc(Offset);
+    while (Offset < DataSize) and (Data[Offset] <> $F7) do
+    begin
+      if (Data[Offset] > $7F) or (Data[Offset] = $F0) then
+        Exit(pmBadData);
+      Inc(Offset);
+    end;
+    if Offset >= DataSize then
+      Exit(pmBadData);
+    Inc(Offset); // include F7
+  end;
+
+  // PortMidi's Pm_WriteSysEx sends one message per call. Split concatenated
+  // bank dumps at F7 while preserving the exact original bytes.
+  Offset := 0;
+  Result := pmNoError;
+  while Offset < DataSize do
+  begin
+    MessageStart := Offset;
+    while (Offset < DataSize) and (Data[Offset] <> $F7) do
+      Inc(Offset);
+    Inc(Offset); // include F7
+    Result := Pm_WriteSysEx(FOutStream[aDeviceIndex], 0,
+      PChar(Data + MessageStart));
+    if Result <> pmNoError then
+      Exit;
   end;
 end;
 
-function TMidiOutput.Send(aDeviceIndex: integer; MidiMessage: byte;
+function TMidiOutput.SendShort(aDeviceIndex: integer; MidiMessage: byte;
   Data1: byte; Data2: byte): PmError;
 begin
   if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FOutStream)) then
@@ -256,6 +283,12 @@ begin
     Exit(pmInvalidDeviceId);
   Result := Pm_WriteShort(FOutStream[aDeviceIndex], 0,
     Pm_Message(MidiMessage, Data1, Data2));
+end;
+
+procedure TMidiOutput.Send(aDeviceIndex: integer; MidiMessage: byte;
+  Data1: byte; Data2: byte);
+begin
+  SendShort(aDeviceIndex, MidiMessage, Data1, Data2);
 end;
 
 initialization
