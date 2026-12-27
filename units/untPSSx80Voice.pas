@@ -329,35 +329,47 @@ function TPSSx80VoiceContainer.Load_VMEM_FromStream(const aStream: TMemoryStream
   Position: integer): boolean;
 var
   i: integer;
-  nibble_hi: byte;
-  nibble_lo: byte;
-  test_byte: byte;
+  nibble_hi, nibble_lo, test_byte: byte;
+  TempParams: TPSSx80_VMEM_Params;
+  IsSysEx: boolean;
+  RequiredBytes: integer;
 begin
   Result := False;
-  if (Position + 65) <= aStream.Size then
-    aStream.Position := Position
-  else
-    Exit;
+  if not Assigned(aStream) then Exit;
+  if (Position < 0) or (Position >= aStream.Size) then Exit;
+
+  aStream.Position := Position;
   try
     test_byte := aStream.ReadByte;
-    if test_byte = $F0 then             //reading from SysEx or from DB
+    IsSysEx := test_byte = $F0;
+    if IsSysEx then RequiredBytes := 72
+    else RequiredBytes := 66;
+
+    // Avoid partial reads and leave the existing voice untouched on failure.
+    if (aStream.Size - Position) < RequiredBytes then Exit;
+
+    if IsSysEx then
       aStream.Position := Position + 4
     else
       aStream.Position := Position;
+
     for i := 0 to 32 do
     begin
       nibble_hi := aStream.ReadByte;
       nibble_lo := aStream.ReadByte;
-      FPSSx80_VMEM_Params.params[i] := ((nibble_hi and 15) shl 4) + (nibble_lo and 15);
-    end;
-    if test_byte = $F0 then
-    begin
-      //load checksum and $F0
-      //needed at loading from a bulk dump (5xVoice)
-      nibble_hi := aStream.ReadByte;
-      nibble_lo := aStream.ReadByte;
+      if (nibble_hi > 15) or (nibble_lo > 15) then Exit;
+      TempParams.params[i] := (nibble_hi shl 4) or nibble_lo;
     end;
 
+    if IsSysEx then
+    begin
+      // Consume the checksum and terminating F7 after the 33 encoded bytes.
+      nibble_hi := aStream.ReadByte;
+      nibble_lo := aStream.ReadByte;
+      if nibble_lo <> $F7 then Exit;
+    end;
+
+    FPSSx80_VMEM_Params := TempParams;
     FPSSx80_VCED_Params := VMEMtoVCED(FPSSx80_VMEM_Params);
     Result := True;
   except
