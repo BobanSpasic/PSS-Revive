@@ -107,4 +107,6 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 - Short messages use the requested device's stream.
 - SysEx sending validates all frames before sending and splits concatenated messages at each F7. This is required because a PSS-x80 bank dump is five separate F0...F7 messages in one stream, while PortMidi's SysEx send call sends one message at a time.
 - Invalid device indices, unopened ports, empty streams and malformed/incomplete SysEx return explicit PortMidi errors.
-- This source-level change has not yet been compiled or tested against a physical MIDI interface. Windows runtime loading of `portmidi.dll` also remains to be verified.
+- `tests/test_portmidi_transport.lpr` exercises nil/empty input, valid single-frame messages, five-frame bank streams, high-bit payload bytes, nested F0 bytes, missing F7 and data preceding F0.
+- GitHub Actions compiles and runs the Pascal transport validation on Linux and builds the official x64 PortMidi DLL on Windows.
+- These checks verify compilation, frame validation and DLL production; they do not yet verify a Windows Lazarus application build, actual MIDI loopback transmission or a physical keyboard.
