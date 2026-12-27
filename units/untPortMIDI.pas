@@ -296,4 +296,8 @@ begin
   SendShort(ADeviceIndex, MidiMessage, Data1, Data2);
 end;
 
+finalization
+  FreeAndNil(gMidiInput);
+  FreeAndNil(gMidiOutput);
+
 end.
