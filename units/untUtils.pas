@@ -17,7 +17,7 @@ unit untUtils;
 interface
 
 uses
-  Classes, LazFileUtils, SysUtils, StrUtils;
+  Classes, SysUtils, StrUtils;
 
 function GetValidFileName(aFileName: string): string;
 function Printable(c: char): char;
@@ -44,7 +44,7 @@ var
   i: integer;
 begin
   FDir := ExtractFileDir(aFileName);
-  FFile := ExtractFileNameOnly(aFileName);
+  FFile := ChangeFileExt(ExtractFileName(aFileName), '');
   FExt := ExtractFileExt(aFileName);
 
   if UpperCase(FExt) in FWinReservedNames then FExt := 'InvalidExtension';
@@ -81,38 +81,59 @@ end;
 procedure FindSYX(Directory: string; var sl: TStringList);
 var
   sr: TSearchRec;
+  SearchPath: string;
 begin
-  if FindFirst(Directory + '*', faAnyFile, sr) = 0 then
+  if Directory = '' then SearchPath := '*'
+  else SearchPath := IncludeTrailingPathDelimiter(Directory) + '*';
+
+  if FindFirst(SearchPath, faAnyFile, sr) = 0 then
+  begin
     repeat
-      if LowerCase(sr.Name).Contains('.syx') then
-      sl.Add(ExtractFileName(sr.Name));
+      if ((sr.Attr and faDirectory) = 0) and
+        SameText(ExtractFileExt(sr.Name), '.syx') then
+        sl.Add(sr.Name);
     until FindNext(sr) <> 0;
-  FindClose(sr);
+    FindClose(sr);
+  end;
 end;
 
 procedure FindImportable(Directory: string; var sl: TStringList);
 var
   sr: TSearchRec;
+  SearchPath, Extension: string;
 begin
-  if FindFirst(Directory + '*', faAnyFile, sr) = 0 then
+  if Directory = '' then SearchPath := '*'
+  else SearchPath := IncludeTrailingPathDelimiter(Directory) + '*';
+
+  if FindFirst(SearchPath, faAnyFile, sr) = 0 then
+  begin
     repeat
-      if LowerCase(sr.Name).Contains('.ved') or
-      LowerCase(sr.Name).Contains('.mbk') or
-      LowerCase(sr.Name).Contains('.lib')then
-      sl.Add(ExtractFileName(sr.Name));
+      Extension := ExtractFileExt(sr.Name);
+      if ((sr.Attr and faDirectory) = 0) and
+        (SameText(Extension, '.ved') or SameText(Extension, '.mbk') or
+         SameText(Extension, '.lib')) then
+        sl.Add(sr.Name);
     until FindNext(sr) <> 0;
-  FindClose(sr);
+    FindClose(sr);
+  end;
 end;
 
 procedure FindPERF(Directory: string; var sl: TStringList);
 var
   sr: TSearchRec;
+  SearchPath: string;
 begin
-  if FindFirst(Directory + '*.ini', faAnyFile, sr) = 0 then
+  if Directory = '' then SearchPath := '*.ini'
+  else SearchPath := IncludeTrailingPathDelimiter(Directory) + '*.ini';
+
+  if FindFirst(SearchPath, faAnyFile, sr) = 0 then
+  begin
     repeat
-      sl.Add(ExtractFileName(sr.Name));
+      if (sr.Attr and faDirectory) = 0 then
+        sl.Add(sr.Name);
     until FindNext(sr) <> 0;
-  FindClose(sr);
+    FindClose(sr);
+  end;
 end;
 
 {$PUSH}{$HINTS OFF}
@@ -134,10 +155,11 @@ function SameArrays(var a1, a2: array of byte): boolean;
 var
   i: integer;
 begin
-  i := Low(a1);
-  while (i <= High(a1)) and (a1[i] = a2[i]) do
-    Inc(i);
-  Result := i >= High(a1);
+  Result := False;
+  if Length(a1) <> Length(a2) then Exit;
+  for i := 0 to High(a1) do
+    if a1[i] <> a2[i] then Exit;
+  Result := True;
 end;
 
 function ShortenFileName(aFileName: string): string;
