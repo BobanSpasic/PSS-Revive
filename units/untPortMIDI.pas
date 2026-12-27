@@ -20,7 +20,7 @@ type
     constructor Create; virtual;
     destructor Destroy; override;
     procedure Refresh; virtual; abstract;
-    procedure Close(const ADeviceIndex: integer); override; virtual; abstract;
+    procedure Close(const ADeviceIndex: integer); virtual; abstract;
     procedure CloseAll; virtual;
     function IsOpen(ADeviceIndex: integer): boolean;
     property Devices: TStringList read FDevices;
@@ -35,7 +35,7 @@ type
     procedure Refresh; override;
     function DeviceID(ADeviceIndex: integer): PmDeviceID;
     function Open(const ADeviceIndex: integer): PmError;
-    procedure Close(const ADeviceIndex: integer);
+    procedure Close(const ADeviceIndex: integer); override;
   end;
 
   TMidiOutput = class(TMidiDevices)
