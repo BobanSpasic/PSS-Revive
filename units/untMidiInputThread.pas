@@ -13,6 +13,7 @@ type
 function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
 function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
 function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
+function MidiBackendFromName(const AName: string): TMidiInputBackend;
   TOnMidiInData = procedure(const ADeviceIndex: integer;
     const AStatus, AData1, AData2: byte) of object;
   TOnSysExData = procedure(const ADeviceIndex: integer;
@@ -111,6 +112,16 @@ begin
   else
     Result := 'Unknown MIDI backend';
   end;
+end;
+
+function MidiBackendFromName(const AName: string): TMidiInputBackend;
+begin
+  if SameText(AName, 'CoreMIDI') then Exit(mibCoreMidi);
+  if SameText(AName, 'ALSA Sequencer') then Exit(mibAlsa);
+  if SameText(AName, 'JACK MIDI') then Exit(mibJack);
+  if SameText(AName, 'RtMidi') or SameText(AName, 'RtMidi (automatic)') then
+    Exit(mibRtMidi);
+  Result := mibPortMidi;
 end;
 
 const
