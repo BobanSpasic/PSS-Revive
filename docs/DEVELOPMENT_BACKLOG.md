@@ -87,6 +87,9 @@ Priority: Critical / High. Address these before release packaging.
 | D-07 | Low | Open | Add selective/non-destructive randomization for chosen parameter groups. |
 | D-08 | Medium | Open | Preserve unknown/reserved voice data through edits and conversions; add explicit round-trip tests. |
 
+| D-09 | High | Needs verification | Diagnose Windows editor repainting and tab/page activation. Separate LCL child-control painting cost from ECSlider custom painting, chart redraws, and widgetset-specific behavior. Add repaint/timing instrumentation before changing component libraries. |
+| D-10 | High | Needs verification | Batch editor updates when loading/changing voices. Avoid rebuilding the envelope chart and synchronizing linked controls once per slider during bulk updates; preserve immediate per-parameter Live-mode behavior during interactive edits. |
+
 # E. File handling and conversion
 
 | ID | Priority | Status | Task |
@@ -446,3 +449,18 @@ Completed on `midi-transport-rtmidi-evaluation`:
 - The 100-file PSS-780 ROM voice archive was previously parsed successfully with all 100 checksums valid. Its observed parameter ranges support the selected 0–63 and 0–15 domains; carrier D1L is concentrated at 0–1 and modulator D1L spans 0–13 in that corpus.
 - Deliberately did not change the envelope's vertical topology or infer additional sustain/S behavior from the archive. Those Yamaha-specific semantics require a reliable model reference or comparison with the instrument.
 - Verification: source-level changes committed in three commits. The Pascal regression test was added but could not be compiled or executed in this environment because neither Free Pascal (`fpc`) nor Lazarus build tools (`lazbuild`) are installed. GUI rendering and full hardware testing remain outstanding; the user plans to perform the latter when the software is complete.
+
+
+## 2026-12-27 — Windows GUI painting / BGRA component investigation
+
+Source-level investigation on `midi-transport-rtmidi-evaluation` (branch head before this backlog update: `8422931af89a6c27eb3d24a47c15bcb0955fac62`):
+
+- The project requires the `bgracontrols` and `TAChartBgra` packages, but the editor's 36 sliders are `TECSlider` controls from Eye-Candy Controls (EC-Controls), not BGRA controls. The 34 numeric editors are standard LCL `TMaskEdit` controls.
+- All 36 `TECSlider` and 34 `TMaskEdit` controls are direct children of `pnBankSlots: TPanel`; the editor panel itself is not a TPageControl page. The actual `TPageControl` hosts Files, Database, and Settings pages.
+- The only explicit BGRA visual integration found in the main form is `TChartGUIConnectorBGRA` for the small 240x140 envelope chart. It is not responsible for painting the 70 editor controls, although chart redraw work may contribute during parameter changes.
+- The ECSlider source inspected upstream shows each slider is an individually painted LCL control. It creates its own background bitmap, sets `DoubleBuffered := True`, and its Paint path draws the cached background/groove/knob. This is per-control buffering, not one shared buffer for the whole editor panel.
+- `SliderChange` calls `RefreshGraph` on every slider change. `RefreshGraph` clears and rebuilds the divider and four envelope series. `VoiceToGUI` changes many slider positions one by one, so each changed slider can invoke a chart rebuild; it then performs another pass calling `SliderLinkedEdit` for every slider. This is a concrete avoidable source of redundant GUI work during bulk voice loads.
+- In Live mode, `SliderLinkedEdit` also serializes the voice, writes a verbose MIDI log entry, sends SysEx, and sends a program change synchronously from the GUI event path. This must be measured separately from paint cost; do not weaken immediate Live-mode transmission as a shortcut.
+- Preliminary conclusion: BGRA is unlikely to be the main cause of the visible left-to-right/top-to-bottom repaint of the editor. The strongest code-level candidates are the large number of individually painted child controls (especially ECSlider), Windows LCL child-window repaint behavior, and redundant chart/control updates during bulk changes. This remains a hypothesis until instrumented on Windows and compared with Qt/Linux.
+- No component replacement or GUI behavior change was made in this investigation. Next steps are to add lightweight paint/event timing counters, suppress duplicate chart rebuilds during bulk voice loading, and compare Windows versus Qt repaint counts and durations. Preserve the original working voice load/save/edit/send workflows.
+- Verification level: source inspection and upstream ECSlider implementation review only. No Windows runtime, Lazarus build, or physical MIDI test was available in this session.
