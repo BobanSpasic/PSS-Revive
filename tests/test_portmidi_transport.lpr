@@ -41,7 +41,7 @@ begin
       'MIDI clock accepted');
     Check(not IsValidMidiShortMessage($90, $80, 0),
       'channel data byte with high bit set rejected');
-    Check(not IsValidMidiShortMessage($C0, 0, $80),
+    Check(not IsValidMidiShortMessage($C0, $80, 0),
       'invalid program change data byte rejected');
     Check(not IsValidMidiShortMessage($F0, 0, 0),
       'SysEx start rejected as short message');
