@@ -56,6 +56,12 @@ var
 begin
   Close;
   FDevices.Clear;
+  FLastError := '';
+  if FApi = 3 then
+  begin
+    FLastError := 'JACK API is experimental and currently disabled';
+    Exit;
+  end;
   if (FApi = 0) and (not RtMidiAvailable) then Exit;
   if (FApi <> 0) and (not RtMidiApiAvailable(FApi)) then Exit;
   D := RtMidiCreateOutputForApi(FApi);
@@ -88,6 +94,11 @@ begin
   Close;
   FLastError := '';
   Result := False;
+  if FApi = 3 then
+  begin
+    FLastError := 'JACK API is experimental and currently disabled';
+    Exit;
+  end;
   if ((FApi = 0) and (not RtMidiAvailable)) or
     ((FApi <> 0) and (not RtMidiApiAvailable(FApi))) then
   begin
