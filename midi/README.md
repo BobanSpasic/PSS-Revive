@@ -100,7 +100,10 @@ begin
     // SendSysEx accepts one or more concatenated complete F0...F7 frames.
     SysEx := TMemoryStream.Create;
     try
-      // Fill SysEx with a complete message before sending it.
+      SysEx.WriteByte($F0);
+      SysEx.WriteByte($7D); // educational / non-commercial manufacturer ID
+      SysEx.WriteByte($01);
+      SysEx.WriteByte($F7);
       if not MidiOut.SendSysEx(SysEx) then
         raise Exception.Create(MidiOut.ErrorText);
     finally
