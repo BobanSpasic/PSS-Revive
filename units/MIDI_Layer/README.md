@@ -15,6 +15,7 @@ backend-neutral transport responsibilities:
 - `untPortMIDI`: PortMidi device enumeration and output transport.
 - `untRtMidiOutput`: RtMidi output transport.
 - `untMidiInputThread`: threaded input, SysEx assembly, and event delivery.
+- `untMidiDeviceEnumerator`: backend-neutral input/output device enumeration.
 - `PSSMidiTransport`: a backend-neutral output facade with a consistent open, send, close, and error API.
 
 No PortMidi or RtMidi library is statically linked. Install the runtime library
@@ -172,7 +173,7 @@ use.
 
 Open `units/MIDI_Layer/PSSMidiTransport.lpk` in Lazarus and add it as a dependency to the
 application package/project. For command-line FPC builds, add the repository's
-`units` directory to the unit search path, for example:
+`units/MIDI_Layer` directory to the unit search path, for example:
 
 ```sh
 fpc -Fu/path/to/PSS-Revive/units your_app.lpr
@@ -180,9 +181,9 @@ fpc -Fu/path/to/PSS-Revive/units your_app.lpr
 
 On Unix, programs using threads should include `cthreads` as the first unit
 in the program's `uses` clause. Runtime libraries must match the process
-architecture. The Windows build scripts in `../scripts` produce Win32 and x64 DLLs. Linux
+architecture. The Windows build scripts in `../../scripts` produce Win32 and x64 DLLs. Linux
 ALSA and macOS CoreMIDI are built against RtMidi's native APIs; see
-[the platform matrix](../docs/MIDI_BACKENDS.md).
+[the platform matrix](../../docs/MIDI_BACKENDS.md).
 
 ## Lifecycle and threading rules
 
@@ -195,5 +196,5 @@ ALSA and macOS CoreMIDI are built against RtMidi's native APIs; see
    terminating the application.
 5. Do not unload PortMidi/RtMidi while any transport object is alive.
 
-See [the backend evaluation](../docs/MIDI_BACKEND_EVALUATION.md) for
+See [the backend evaluation](../../docs/MIDI_BACKEND_EVALUATION.md) for
 implementation details and known platform/hardware test limitations.
