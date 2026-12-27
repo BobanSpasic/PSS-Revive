@@ -626,7 +626,11 @@ end;
 
 function TfrmMain.SendMidiSysEx(const AStream: TMemoryStream): TPmError;
 begin
-  if FMidiOutInt < 0 then Exit(pmInvalidDeviceId);
+  if FMidiOutInt < 0 then
+  begin
+    FLastMidiError := 'No MIDI output selected';
+    Exit(pmInvalidDeviceId);
+  end;
   if FMidiBackend = mibPortMidi then
   begin
     Result := untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, AStream);
@@ -649,7 +653,7 @@ procedure TfrmMain.SendMidiShort(AStatus, AData1, AData2: Byte);
 begin
   if FMidiOutInt < 0 then Exit;
   if FMidiBackend = mibPortMidi then
-    SendMidiShort(AStatus, AData1, AData2)
+    untPortMIDI.MidiOutput.Send(FMidiOutInt, AStatus, AData1, AData2)
   else if Assigned(FRtMidiOutput) then
   begin
     if not FRtMidiOutput.SendShort(AStatus, AData1, AData2) then
@@ -667,6 +671,8 @@ begin
     FMidiBackend := mibPortMidi;
   FMidiInInt := -1;
   FMidiOutInt := -1;
+  cbMidiIn.ItemIndex := -1;
+  cbMidiOut.ItemIndex := -1;
   RefreshMidiDevices;
 end;
 
