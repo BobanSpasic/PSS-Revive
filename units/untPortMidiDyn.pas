@@ -30,6 +30,7 @@ type
   PPMDeviceInfo = ^TPmDeviceInfo;
 
 const
+  pmNoDevice = -1;
   pmNoError = 0;
   pmGotData = 1;
   pmHostError = -10000;
