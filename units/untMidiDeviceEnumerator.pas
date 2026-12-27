@@ -87,9 +87,9 @@ var
 begin
   InHandle := nil;
   OutHandle := nil;
-  if not RtMidiAvailable then
+  if not MidiBackendAvailable(FBackend) then
   begin
-    FLastError := 'RtMidi runtime is unavailable';
+    FLastError := 'Selected RtMidi API is unavailable in this runtime';
     Exit;
   end;
   try
