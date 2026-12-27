@@ -15,18 +15,11 @@ unit untMain;
 interface
 
 uses
-  Classes,
-  {$IFDEF WINDOWS}
-  Messages,
-  {$ENDIF}
-  SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ComCtrls, ExtCtrls,
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ComCtrls, ExtCtrls,
   Grids, Spin, atshapeline, ECEditBtns, ECLink, ECSlider, ECSpinCtrls, Types,
   LCLIntf, LazFileUtils, LCLType, MaskEdit, Buttons, AdvLed, LazUTF8,
-  TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport
-  {$IFDEF WINDOWS}
-  ,MIDI, untUnPortMIDI
-  {$ENDIF}
-  ,untPortMIDI, PortMidi
+  TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport,
+  untPortMIDI, untPortMidiDyn, untRtMidiAPI, untRtMidiOutput, untMidiInputThread
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
   untMiniINI, untPopUp, untVMEM_View, untLog, untConversions;
 
@@ -48,6 +41,7 @@ type
     cbAutoPreview: TCheckBox;
     cbMidiIn: TComboBox;
     cbMidiOut: TComboBox;
+    cbMidiBackend: TComboBox;
     ChartGUIConnectorBGRA1: TChartGUIConnectorBGRA;
     cbLivePreview: TCheckBox;
     cbShowLog: TCheckBox;
@@ -206,6 +200,7 @@ type
     procedure btStoreClick(Sender: TObject);
     procedure cbMidiInChange(Sender: TObject);
     procedure cbMidiOutChange(Sender: TObject);
+    procedure cbMidiBackendChange(Sender: TObject);
     procedure cbShowLogChange(Sender: TObject);
     procedure C_LKSChange(Sender: TObject);
     procedure edSlotChange(Sender: TObject);
@@ -260,9 +255,16 @@ type
 
   private
     FCriticalSection: TCriticalSection;
-    {$IFDEF WINDOWS}
-    procedure MIDIdataIn(var msg: TMessage); message WM_MIDIDATA_ARRIVED;
-    {$ENDIF}
+    FMidiReader: TMidiInputReader;
+    FRtMidiOutput: TRtMidiOutput;
+    FMidiBackend: TMidiInputBackend;
+    FLoadingMidiSettings: Boolean;
+    procedure RefreshMidiDevices;
+    procedure StopMidiInput;
+    procedure CloseMidiOutput;
+    procedure OnMidiInputError(const AMessage: string);
+    function SendMidiSysEx(const AStream: TMemoryStream): TPmError;
+    procedure SendMidiShort(AStatus, AData1, AData2: Byte);
   public
     procedure OnMidiInData(const aDeviceIndex: integer;
       const aStatus, aData1, aData2: byte);
