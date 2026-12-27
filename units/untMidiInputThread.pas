@@ -312,6 +312,7 @@ procedure TMidiInputReader.ProcessRtMessage(const AData: array of Byte);
 var
   I: Integer;
   S: TMemoryStream;
+  B1, B2: Byte;
 begin
   if Length(AData) = 0 then Exit;
   if AData[0] = $F0 then
@@ -382,7 +383,6 @@ var
   Buffer: array of Byte;
   Delta: Double;
   PortName: string;
-  B1, B2: Byte;
 begin
   FRtDevice := rtmidi_in_create_default();
   if not RtMidiCheck(FRtDevice, 'Create RtMidi input') then
