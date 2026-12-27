@@ -25,6 +25,8 @@ uses
 type
   TSQLProxy = class(TPersistent)
   private
+    procedure RefreshGrid(sgDB: TStringGrid; const Filter: string;
+      Filtered: Boolean);
     SQLite3Con: TSQLite3Connection;
     SQLTrans: TSQLTransaction;
     SQLQuery: TSQLQuery;
@@ -69,10 +71,10 @@ end;
 
 destructor TSQLProxy.Destroy;
 begin
-  SQLite3Con.Connected := False;
-  SQLite3Con.Free;
-  SQLTrans.Free;
-  SQLQuery.Free;
+  if SQLite3Con.Connected then SQLite3Con.Connected := False;
+  FreeAndNil(SQLQuery);
+  FreeAndNil(SQLTrans);
+  FreeAndNil(SQLite3Con);
   inherited;
 end;
 
@@ -88,16 +90,23 @@ end;
 
 procedure TSQLProxy.CreateTables;
 begin
-  if SQLite3Con.Connected then
+  if not SQLite3Con.Connected then
   begin
-    SQLQuery.Close;
-    SQLQuery.SQL.Text :=
-      'CREATE TABLE IF NOT EXISTS VOICES (ID VARCHAR(64) UNIQUE NOT NULL, NAME VARCHAR(32) NOT NULL, DATA BLOB);';
+    ShowMessage('No database file assigned');
+    Exit;
+  end;
+
+  SQLQuery.Close;
+  SQLQuery.SQL.Text :=
+    'CREATE TABLE IF NOT EXISTS VOICES (ID VARCHAR(64) UNIQUE NOT NULL, NAME VARCHAR(32) NOT NULL, DATA BLOB)';
+  SQLTrans.StartTransaction;
+  try
     SQLQuery.ExecSQL;
     SQLTrans.Commit;
-  end
-  else
-    ShowMessage('No database file assigned');
+  except
+    if SQLTrans.Active then SQLTrans.Rollback;
+    raise;
+  end;
 end;
 
 procedure TSQLProxy.Connect;
@@ -110,48 +119,53 @@ var
   aExists: boolean;
   aExName: string;
 begin
-  aExists := False;
-  if SQLite3Con.Connected then
+  if not SQLite3Con.Connected then
   begin
-    SQLQuery.Close;
-    aExName := '';
-    SQLQuery.SQL.Text :=
-      'SELECT * FROM VOICES WHERE ID = :AID';
-    SQLQuery.Params.ParamByName('AID').AsString := aID;
-    SQLTrans.StartTransaction;
+    ShowMessage('No database file assigned');
+    Exit;
+  end;
+  if not Assigned(aData) then
+    raise EArgumentNilException.Create('Voice data stream is not assigned');
+
+  aExists := False;
+  aExName := '';
+  SQLQuery.Close;
+  SQLQuery.SQL.Text := 'SELECT NAME FROM VOICES WHERE ID = :AID';
+  SQLQuery.Params.ParamByName('AID').AsString := aID;
+  SQLTrans.StartTransaction;
+  try
     SQLQuery.Open;
-    while not SQLQuery.EOF do
+    if not SQLQuery.EOF then
     begin
-      if SQLQuery.FieldCount > 0 then
-      begin
-        aExName := SQLQuery.Fields[1].AsString;
-        //do not bother the user with confirmation dialog if the names are the same
-        //category and origin will be updated with the new ones
-        if trim(aName) <> trim(aExName) then
-          aExists := True;
-        Break;
-      end;
-      SQLQuery.Next;
+      aExName := SQLQuery.FieldByName('NAME').AsString;
+      aExists := Trim(aName) <> Trim(aExName);
     end;
     SQLQuery.Close;
     SQLTrans.Commit;
+  except
+    SQLQuery.Close;
+    if SQLTrans.Active then SQLTrans.Rollback;
+    raise;
+  end;
 
-    if aExists and (MessageDlg('Duplicate', aName + ' is a duplicate of ' +
-      aExName + #13#10 + 'Overwrite?', mtConfirmation, mbYesNo, 0) = mrNo) then
-      Exit
-    else
-    begin
-      SQLQuery.SQL.Text :=
-        'INSERT OR REPLACE INTO VOICES (ID, NAME, DATA) VALUES (:AID, :AName, :AData);';
-      SQLQuery.Params.ParamByName('AID').AsString := aID;
-      SQLQuery.Params.ParamByName('AName').AsString := aName;
-      SQLQuery.Params.ParamByName('AData').LoadFromStream(aData, ftBlob);
-      SQLQuery.ExecSQL;
-      SQLTrans.Commit;
-    end;
-  end
-  else
-    ShowMessage('No database file assigned');
+  if aExists and (MessageDlg('Duplicate', aName + ' is a duplicate of ' +
+    aExName + #13#10 + 'Overwrite?', mtConfirmation, mbYesNo, 0) = mrNo) then
+    Exit;
+
+  SQLQuery.SQL.Text :=
+    'INSERT OR REPLACE INTO VOICES (ID, NAME, DATA) VALUES (:AID, :AName, :AData)';
+  SQLQuery.Params.ParamByName('AID').AsString := aID;
+  SQLQuery.Params.ParamByName('AName').AsString := aName;
+  aData.Position := 0;
+  SQLQuery.Params.ParamByName('AData').LoadFromStream(aData, ftBlob);
+  SQLTrans.StartTransaction;
+  try
+    SQLQuery.ExecSQL;
+    SQLTrans.Commit;
+  except
+    if SQLTrans.Active then SQLTrans.Rollback;
+    raise;
+  end;
 end;
 
 procedure TSQLProxy.GetVoice(aID: string; var msData: TMemoryStream);
@@ -197,31 +211,49 @@ begin
     ShowMessage('No database file assigned');
 end;
 
-procedure TSQLProxy.GUIGridRefresh(sgDB: TStringGrid);
+procedure TSQLProxy.RefreshGrid(sgDB: TStringGrid; const Filter: string;
+  Filtered: Boolean);
 var
   sl: TStringList;
   i: integer;
-  sName, sID: string;
 begin
-  sgDB.RowCount := 1;
-  if SQLite3Con.Connected then
+  if not SQLite3Con.Connected then
   begin
-    sgDB.BeginUpdate;
-    sl := TStringList.Create;
+    ShowMessage('No database file assigned');
+    Exit;
+  end;
+
+  sgDB.RowCount := 1;
+  sgDB.BeginUpdate;
+  sl := TStringList.Create;
+  try
     sl.Delimiter := ';';
-    SQLQuery.SQL.Text := 'SELECT * FROM VOICES';
-    SQLTrans.StartTransaction;
-    SQLQuery.Open;
-    while not SQLQuery.EOF do
+    if Filtered then
     begin
-      //(ID, NAME, CATEGORY, DATA, SUPPL_VER, SUPPL, ORIGIN)
-      sName := SQLQuery.FieldByName('NAME').AsString;
-      sID := SQLQuery.FieldByName('ID').AsString;
-      sl.Add('"' + sName + '";"' + sID + '"');
-      SQLQuery.Next;
-    end;
+      SQLQuery.SQL.Text := 'SELECT NAME, ID FROM VOICES WHERE NAME LIKE :FILTER';
+      SQLQuery.Params.ParamByName('FILTER').AsString := '%' + Filter + '%';
+    end
+    else
+      SQLQuery.SQL.Text := 'SELECT NAME, ID FROM VOICES';
+
     SQLQuery.Close;
-    SQLTrans.Commit;
+    SQLTrans.StartTransaction;
+    try
+      SQLQuery.Open;
+      while not SQLQuery.EOF do
+      begin
+        sl.Add('"' + SQLQuery.FieldByName('NAME').AsString + '";"' +
+          SQLQuery.FieldByName('ID').AsString + '"');
+        SQLQuery.Next;
+      end;
+      SQLQuery.Close;
+      SQLTrans.Commit;
+    except
+      SQLQuery.Close;
+      if SQLTrans.Active then SQLTrans.Rollback;
+      raise;
+    end;
+
     sgDB.RowCount := sl.Count + 1;
     for i := 0 to sl.Count - 1 do
     begin
@@ -230,52 +262,20 @@ begin
       sgDB.Rows[i + 1].StrictDelimiter := True;
       sgDB.Rows[i + 1].DelimitedText := sl[i];
     end;
+  finally
     sl.Free;
     sgDB.EndUpdate(True);
-  end
-  else
-    ShowMessage('No database file assigned');
+  end;
+end;
+
+procedure TSQLProxy.GUIGridRefresh(sgDB: TStringGrid);
+begin
+  RefreshGrid(sgDB, '', False);
 end;
 
 procedure TSQLProxy.GUIGridRefreshFiltered(sgDB: TStringGrid; Filter: string);
-var
-  sl: TStringList;
-  i: integer;
-  sName, sID: string;
 begin
-  sgDB.RowCount := 1;
-  if SQLite3Con.Connected then
-  begin
-    sgDB.BeginUpdate;
-    sl := TStringList.Create;
-    sl.Delimiter := ';';
-    SQLQuery.SQL.Text := 'SELECT * FROM VOICES WHERE NAME LIKE :FILTER';
-    SQLQuery.Params.ParamByName('FILTER').AsString := '%' + Filter + '%';
-    SQLTrans.StartTransaction;
-    SQLQuery.Open;
-    while not SQLQuery.EOF do
-    begin
-      //(ID, NAME, CATEGORY, DATA, SUPPL_VER, SUPPL, ORIGIN)
-      sName := SQLQuery.FieldByName('NAME').AsString;
-      sID := SQLQuery.FieldByName('ID').AsString;
-      sl.Add('"' + sName + '";"' + sID + '"');
-      SQLQuery.Next;
-    end;
-    SQLQuery.Close;
-    SQLTrans.Commit;
-    sgDB.RowCount := sl.Count + 1;
-    for i := 0 to sl.Count - 1 do
-    begin
-      sgDB.Rows[i + 1].Delimiter := ';';
-      sgDB.Rows[i + 1].QuoteChar := '"';
-      sgDB.Rows[i + 1].StrictDelimiter := True;
-      sgDB.Rows[i + 1].DelimitedText := sl[i];
-    end;
-    sl.Free;
-    sgDB.EndUpdate(True);
-  end
-  else
-    ShowMessage('No database file assigned');
+  RefreshGrid(sgDB, Filter, True);
 end;
 
 procedure TSQLProxy.Commit(aID, aName: string);
@@ -385,39 +385,49 @@ end;
 function TSQLProxy.GetVoiceCount: integer;
 begin
   Result := 0;
-  if SQLite3Con.Connected then
-  begin
-    SQLQuery.Close;
-    SQLQuery.SQL.Text := 'SELECT COUNT(*) AS cnt FROM VOICES;';
-    SQLTrans.StartTransaction;
+  if not SQLite3Con.Connected then Exit;
+
+  SQLQuery.Close;
+  SQLQuery.SQL.Text := 'SELECT COUNT(*) AS cnt FROM VOICES';
+  SQLTrans.StartTransaction;
+  try
     SQLQuery.Open;
     Result := SQLQuery.Fields[0].AsInteger;
     SQLQuery.Close;
     SQLTrans.Commit;
+  except
+    SQLQuery.Close;
+    if SQLTrans.Active then SQLTrans.Rollback;
+    raise;
   end;
 end;
 
 procedure TSQLProxy.GetVoiceList(var sl: TStringList);
-var
-  sName, sID: string;
 begin
-  if SQLite3Con.Connected then
+  if not SQLite3Con.Connected then
   begin
-    SQLQuery.SQL.Text := 'SELECT * FROM VOICES';
-    SQLTrans.StartTransaction;
+    ShowMessage('No database file assigned');
+    Exit;
+  end;
+
+  SQLQuery.Close;
+  SQLQuery.SQL.Text := 'SELECT ID, NAME FROM VOICES';
+  SQLTrans.StartTransaction;
+  try
     SQLQuery.Open;
     while not SQLQuery.EOF do
     begin
-      sName := SQLQuery.FieldByName('NAME').AsString;
-      sID := SQLQuery.FieldByName('ID').AsString;
-      sl.AddPair(sID, sName);
+      sl.AddPair(SQLQuery.FieldByName('ID').AsString,
+        SQLQuery.FieldByName('NAME').AsString);
       SQLQuery.Next;
     end;
     SQLQuery.Close;
     SQLTrans.Commit;
-  end
-  else
-    ShowMessage('No database file assigned');
+  except
+    SQLQuery.Close;
+    if SQLTrans.Active then SQLTrans.Rollback;
+    raise;
+  end;
 end;
 
 end.
