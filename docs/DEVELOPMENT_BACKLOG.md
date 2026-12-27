@@ -58,9 +58,10 @@ Priority: Critical / High. Address these before release packaging.
 | B-07 | Medium | Open | Migrate PortMidi output in `PSSMidiTransport` away from legacy `untPortMIDI` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
 | B-08 | Medium | Needs verification | Test and document PortMidi and RtMidi behavior for real-time bytes interleaved with SysEx, running status, one-byte/two-byte messages, and fragmented SysEx. |
 | B-09 | Medium | Needs verification | Verify backend DLL loading, error reporting, architecture matching, and the GitHub Actions artifact/storage workflow on clean Win32 and x64 runners. |
-| B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer, CoreMIDI, and JACK through RtMidi; test on Linux/macOS architectures. Linux x86-64 and ARM64 ALSA builds/tests pass, the shared Pascal transport job passes, and Windows x64 PortMidi/RtMidi DLL builds pass. An expanded smoke test exposed a crash on failed JACK initialization when no JACK server is running; RtMidi error-message handling has been hardened and the rerun is pending. macOS CoreMIDI jobs are still running. |
+| B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer and CoreMIDI through RtMidi; test on Linux/macOS architectures. Linux x86-64 and ARM64 ALSA builds/tests pass, the shared Pascal transport job passes, and Windows x64 PortMidi/RtMidi DLL builds pass. An expanded smoke test exposed a crash on failed JACK initialization when no JACK server is running; RtMidi error-message handling has been hardened and the rerun is pending. macOS CoreMIDI jobs are still running. |
 | B-11 | Medium | Open | Implement and test native BSD MIDI access. Treat FreeBSD raw `/dev/umidi*` and NetBSD/OpenBSD `/dev/rmidiN` / sequencer interfaces as separate targets; do not assume one BSD API. |
 | B-12 | Medium | Open | Implement Haiku native MIDI support through a small C/C++ bridge to the supported MIDI 2Kit API, preserving the shared transport contract. |
+| B-13 | Medium | Open | Revisit the experimental JACK API after testing no-server startup, active-server operation, shutdown, and failed-constructor cleanup on Linux/macOS/BSD. Keep it hidden until those tests pass. |
 
 # C. Database and resource safety
 
@@ -334,3 +335,10 @@ Additional CI observations from run 117 (`52154340279`):
 - The failure occurred while reporting a failed RtMidi API initialization. The Pascal wrapper no longer dereferences the C error-message pointer after the C call returns; it reports a stable generic error instead.
 - Fix commit: `b898fdacc88d321add4f04d2daabfb5eb8c8c6a6`.
 - Rerun: workflow run 119 (`52154568119`), pending.
+
+
+JACK scope adjustment:
+
+- RtMidi 6.0.0 CI exposed a crash when explicitly constructing the JACK API without a running JACK server. The application now deliberately hides `mibJack` and excludes JACK-only builds from automatic-backend availability until its lifecycle is tested with a running daemon and no-server failure cases.
+- The internal API mapping is retained for future work. This is tracked as B-13; do not advertise JACK as supported yet.
+- The generic RtMidi error helper was also hardened to avoid dereferencing C error-message pointers after failed API calls.
