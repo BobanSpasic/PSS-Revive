@@ -14,8 +14,9 @@ type
     FDevices: TStringList;
     FOpenIndex: Integer;
     FLastError: string;
+    FApi: LongInt;
   public
-    constructor Create;
+    constructor Create(AApi: LongInt = 0);
     destructor Destroy; override;
     procedure Refresh;
     function Open(ADeviceIndex: Integer): Boolean;
@@ -28,12 +29,13 @@ type
 
 implementation
 
-constructor TRtMidiOutput.Create;
+constructor TRtMidiOutput.Create(AApi: LongInt);
 begin
   inherited Create;
   FDevices := TStringList.Create;
   FOpenIndex := -1;
   FLastError := '';
+  FApi := AApi;
   Refresh;
 end;
 
@@ -55,7 +57,7 @@ begin
   Close;
   FDevices.Clear;
   if not RtMidiAvailable then Exit;
-  D := rtmidi_out_create_default();
+  D := RtMidiCreateOutputForApi(FApi);
   try
     if (D = nil) or (D^.Ptr = nil) or (not RtMidiDeviceOK(D)) then Exit;
     N := rtmidi_out_get_port_count(D);
@@ -95,7 +97,7 @@ begin
     FLastError := 'RtMidi output device index is invalid';
     Exit;
   end;
-  FDevice := rtmidi_out_create_default();
+  FDevice := RtMidiCreateOutputForApi(FApi);
   if (FDevice = nil) or (FDevice^.Ptr = nil) or (not RtMidiDeviceOK(FDevice)) then
   begin
     FLastError := RtMidiErrorText(FDevice);
