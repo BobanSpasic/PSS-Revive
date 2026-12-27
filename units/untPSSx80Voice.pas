@@ -329,7 +329,7 @@ function TPSSx80VoiceContainer.Load_VMEM_FromStream(const aStream: TMemoryStream
   Position: integer): boolean;
 var
   i: integer;
-  nibble_hi, nibble_lo, test_byte: byte;
+  nibble_hi, nibble_lo, test_byte, header_byte: byte;
   TempParams: TPSSx80_VMEM_Params;
   IsSysEx: boolean;
   RequiredBytes: integer;
@@ -349,7 +349,16 @@ begin
     if (aStream.Size - Position) < RequiredBytes then Exit;
 
     if IsSysEx then
-      aStream.Position := Position + 4
+    begin
+      aStream.Position := Position;
+      // A PSS-x80 single-voice frame starts with F0 43 76 00.
+      if aStream.ReadByte <> $F0 then Exit;
+      if aStream.ReadByte <> $43 then Exit;
+      if aStream.ReadByte <> $76 then Exit;
+      header_byte := aStream.ReadByte;
+      if header_byte <> $00 then Exit;
+      aStream.Position := Position + 4;
+    end
     else
       aStream.Position := Position;
 
