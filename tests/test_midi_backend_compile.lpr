@@ -13,7 +13,7 @@ var
 
 begin
   WriteLn('PortMidi available: ', PortMidiAvailable);
-  WriteLn('RtMidi available: ', RtMidiAvailable);
+  WriteLn('RtMidi available: ', RtMidiAvailable, ' (', RtMidiVersion, ')');
   if not PortMidiAvailable then
   begin
     WriteLn(StdErr, 'PortMidi runtime was not detected.');
