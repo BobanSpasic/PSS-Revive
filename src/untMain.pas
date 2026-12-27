@@ -554,10 +554,13 @@ var
   Log: TStringList;
   SliderControls: array of TECSlider;
   SavedPositions: array of Integer;
+  EditorChildren: array of TControl;
+  SavedVisibility: array of Boolean;
   SampleTimes: array[1..SampleCount] of QWord;
   MedianTime, P95Time: QWord;
   P95Index: Integer;
   SliderValuesCaptured: Boolean;
+  VisibilityCaptured: Boolean;
   I, J, SliderCount, EditCount, OtherCount: Integer;
   T0, Elapsed, Total, Worst: QWord;
   LogName: string;
@@ -669,6 +672,25 @@ var
     SliderValuesCaptured := False;
   end;
 
+  procedure HideEditorChildren;
+  var
+    K: Integer;
+  begin
+    if not VisibilityCaptured then Exit;
+    for K := 0 to Length(EditorChildren) - 1 do
+      EditorChildren[K].Visible := False;
+  end;
+
+  procedure RestoreEditorChildVisibility;
+  var
+    K: Integer;
+  begin
+    if not VisibilityCaptured then Exit;
+    for K := 0 to Length(EditorChildren) - 1 do
+      EditorChildren[K].Visible := SavedVisibility[K];
+    VisibilityCaptured := False;
+  end;
+
   procedure RunEditPass;
   var
     K: Integer;
@@ -739,6 +761,7 @@ var
           4: RunSliderChangePass;
           5: RunEditPass;
           6: RunOtherPass;
+          7: RunPanelPass;
         end;
       Elapsed := BenchmarkTimestamp - T0;
       Inc(Total, Elapsed);
@@ -766,6 +789,7 @@ var
 begin
   if not Assigned(FBenchmarkButton) then Exit;
   SliderValuesCaptured := False;
+  VisibilityCaptured := False;
   FBenchmarkButton.Enabled := False;
   Log := TStringList.Create;
   try
@@ -786,12 +810,16 @@ begin
     Log.Add(Format('Editor panel: %dx%d; direct child controls: %d',
       [pnBankSlots.Width, pnBankSlots.Height, pnBankSlots.ControlCount]));
 
+    SetLength(EditorChildren, pnBankSlots.ControlCount);
+    SetLength(SavedVisibility, pnBankSlots.ControlCount);
     SliderCount := 0;
     EditCount := 0;
     OtherCount := 0;
     for I := 0 to pnBankSlots.ControlCount - 1 do
     begin
       C := pnBankSlots.Controls[I];
+      EditorChildren[I] := C;
+      SavedVisibility[I] := C.Visible;
       if C is TECSlider then Inc(SliderCount)
       else if C is TMaskEdit then Inc(EditCount)
       else Inc(OtherCount);
@@ -809,9 +837,11 @@ begin
         Inc(SliderCount);
       end;
     SliderValuesCaptured := True;
+    VisibilityCaptured := True;
     Log.Add('Timing source: QueryPerformanceCounter on Windows; gettimeofday on Unix (microseconds).');
     Log.Add('Method: synchronous LCL Invalidate/Update calls plus synthetic slider changes; MIDI transmission is suppressed.');
     Log.Add('Note: this measures application-side repaint/update work, not final display presentation or GPU/compositor latency.');
+    Log.Add('Panel isolation: a second panel repaint test hides every direct child control; hide/show transitions are excluded from timing.');
     Log.Add('');
 
     // Warm up the widgetset and cached control drawing paths.
@@ -826,7 +856,18 @@ begin
       RunSliderChangePass;
     end;
 
-    Measure('Editor panel repaint', PanelPasses, 0);
+    Measure('Editor panel repaint (children visible)', PanelPasses, 0);
+
+    // Isolate the panel's own background/paint path from child-control
+    // invalidation. Visibility changes are deliberately outside the timer.
+    HideEditorChildren;
+    try
+      for I := 1 to WarmupPasses do RunPanelPass;
+      Measure('Editor panel repaint (children hidden)', PanelPasses, 7);
+    finally
+      RestoreEditorChildVisibility;
+    end;
+
     Measure('All TECSlider controls repaint', SliderPasses, 1);
     Measure('All direct editor controls repaint', ControlPasses, 2);
     Measure('All TMaskEdit controls repaint', SliderPasses, 5);
@@ -834,8 +875,9 @@ begin
     Measure('Envelope graph rebuild + repaint', GraphPasses, 3);
     Measure('Synthetic slider changes + linked UI updates', SliderChangePasses, 4);
 
+    RestoreEditorChildVisibility;
     RestoreSliderValues;
-    Log.Add('Benchmark completed. All slider values were restored; voice data, bank contents, and MIDI state were not changed.');
+    Log.Add('Benchmark completed. All slider values and original editor child visibility states were restored; voice data, bank contents, and MIDI state were not changed.');
     LogName := HomeDir + 'paint-benchmark-' +
       FormatDateTime('yyyymmdd-hhnnss', Now) + '.log';
     Log.SaveToFile(LogName);
@@ -844,6 +886,11 @@ begin
   except
     on E: Exception do
     begin
+      try
+        RestoreEditorChildVisibility;
+      except
+        Log.Add('WARNING: editor child visibility restoration also failed.');
+      end;
       try
         RestoreSliderValues;
       except
