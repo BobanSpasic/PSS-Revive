@@ -105,7 +105,7 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\\units\\untPortMIDI.pas"/>
+        <Filename Value="..\units\untPortMIDI.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
