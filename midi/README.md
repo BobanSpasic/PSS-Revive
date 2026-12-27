@@ -19,12 +19,14 @@ backend-neutral transport responsibilities:
 
 No PortMidi or RtMidi library is statically linked. Install the runtime library
 for the backend you intend to use; the application can check
-`PortMidiAvailable` / `RtMidiAvailable` at runtime.
+`PortMidiAvailable`, `RtMidiAvailable`, or `RtMidiApiAvailable` at runtime. The explicit RtMidi API choices are CoreMIDI, ALSA Sequencer, and JACK; the automatic RtMidi option asks RtMidi to select its preferred compiled API.
 
 ## MIDI input thread and GUI notification
 
 Create `TMidiInputReader` with the selected backend, device index, PortMidi
-device ID (use `pmNoDevice` for RtMidi), and event handlers. Call
+device ID (use `pmNoDevice` for any RtMidi API), and event handlers. Select
+`mibCoreMidi`, `mibAlsa`, or `mibJack` to force that native API; `mibRtMidi`
+retains automatic API selection. Call
 `StartAndWait` to start the worker and wait only for the port-open result.
 MIDI reception then continues on a background thread.
 
@@ -159,11 +161,11 @@ begin
 end;
 ```
 
-The two output classes intentionally expose simple operations but have
-backend-specific return types. Applications selecting a backend should wrap
-these calls in their own small adapter or use the corresponding backend
-directly. A future stable unified facade can be added without changing these
-low-level units.
+`PSSMidiTransport` is the recommended unified facade. It uses PortMidi for
+`mibPortMidi` and the selected RtMidi API for `mibRtMidi`, `mibCoreMidi`,
+`mibAlsa`, or `mibJack`. `TRtMidiOutput.Create` also accepts an optional API
+identifier (0 = automatic, 1 = CoreMIDI, 2 = ALSA, 3 = JACK) for lower-level
+use.
 
 ## Build and dependencies
 
@@ -177,7 +179,9 @@ fpc -Fu/path/to/PSS-Revive/units your_app.lpr
 
 On Unix, programs using threads should include `cthreads` as the first unit
 in the program's `uses` clause. Runtime libraries must match the process
-architecture. The Windows build scripts in `../scripts` produce x64 DLLs.
+architecture. The Windows build scripts in `../scripts` produce Win32 and x64 DLLs. Linux
+ALSA and macOS CoreMIDI are built against RtMidi's native APIs; see
+[the platform matrix](../docs/MIDI_BACKENDS.md).
 
 ## Lifecycle and threading rules
 
