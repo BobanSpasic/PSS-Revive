@@ -14,7 +14,7 @@ Direct editing of the SysEx data:
 - Better Envelope graphics
 
 ## Dependencies
-Windows 64 - SQLite3 and PortMidi (both DLLs must be beside the executable)
+Windows 64 - SQLite3 (included in download) and PortMidi runtime DLL
 
 Linux Qt5 - Libc6, sqlite3, portmidi, libQt5Pas
 
