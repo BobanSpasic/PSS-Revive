@@ -26,9 +26,7 @@ uses
   {$IFDEF WINDOWS}
   ,MIDI, untUnPortMIDI
   {$ENDIF}
-  {$IFDEF UNIX}
-  ,untLinuxMIDI, PortMidi
-  {$ENDIF}
+  ,untPortMIDI, PortMidi
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
   untMiniINI, untPopUp, untVMEM_View, untLog, untConversions;
 
@@ -601,13 +599,21 @@ var
   i: integer;
   err: PmError;
 begin
-  for i := 0 to MidiInput.Devices.Count - 1 do
-    MidiInput.Close(i);
+  for i := 0 to
+    {$IFDEF WINDOWS}MIDI.MidiInput.Devices.Count - 1 do
+      MIDI.MidiInput.Close(i);
+    {$ELSE}untPortMIDI.MidiInput.Devices.Count - 1 do
+      untPortMIDI.MidiInput.Close(i);
+    {$ENDIF}
   if cbMidiIn.ItemIndex <> -1 then
   begin
     FMidiIn := cbMidiIn.Text;
     FMidiInInt := cbMidiIn.ItemIndex;
-    err := MidiInput.Open(FMidiInInt);
+    {$IFDEF WINDOWS}
+    err := MIDI.MidiInput.Open(FMidiInInt);
+    {$ELSE}
+    err := untPortMIDI.MidiInput.Open(FMidiInInt);
+    {$ENDIF}
     if (err = 0) or (err = 1) then
     begin
       frmMIDILog.InLog('Opening port ' + IntToStr(FMidiInInt) + ' successfull');
@@ -615,8 +621,13 @@ begin
     end
     else
     begin
+      {$IFDEF WINDOWS}
       frmMIDILog.InLog('Opening port ' + IntToStr(FMidiInInt) +
-        ' failed: ' + Pm_GetErrorText(err));
+        ' failed: ' + untUnPortMIDI.Pm_GetErrorText(err));
+      {$ELSE}
+      frmMIDILog.InLog('Opening port ' + IntToStr(FMidiInInt) +
+        ' failed: ' + MidiErrorText(err));
+      {$ENDIF}
       cbMidiIn.ItemIndex := -1;
     end;
   end;
@@ -627,13 +638,13 @@ var
   i: integer;
   err: PmError;
 begin
-  for i := 0 to MidiOutput.Devices.Count - 1 do
-    MidiOutput.Close(i);
+  for i := 0 to untPortMIDI.MidiOutput.Devices.Count - 1 do
+    untPortMIDI.MidiOutput.Close(i);
   if cbMidiOut.ItemIndex <> -1 then
   begin
     FMidiOut := cbMidiOut.Text;
     FMidiOutInt := cbMidiOut.ItemIndex;
-    err := MidiOutput.Open(FMidiOutInt);
+    err := untPortMIDI.MidiOutput.Open(FMidiOutInt);
     if (err = 0) or (err = 1) then
     begin
       frmMIDILog.OutLog('Opening port ' + IntToStr(FMidiOutInt) + ' successful');
@@ -642,7 +653,7 @@ begin
     else
     begin
       frmMIDILog.OutLog('Opening port ' + IntToStr(FMidiOutInt) +
-        ' failed: ' + Pm_GetErrorText(err));
+        ' failed: ' + MidiErrorText(err));
       cbMidiOut.ItemIndex := -1;
     end;
   end;
@@ -797,8 +808,8 @@ begin
   end;
   if FMidiIsActive then
   begin
-    MidiInput.CloseAll;
-    MidiOutput.CloseAll;
+    MIDI.MidiInput.CloseAll;
+    untPortMIDI.MidiOutput.CloseAll;
 
     CanClose := True;
   end
@@ -851,15 +862,19 @@ begin
   FMidiIn := '';
   FMidiOut := '';
   {$IFDEF WINDOWS}
-  MidiInput.OnMidiData := @Self.OnMidiInData;
-  MidiInput.OnSysExData := @Self.OnSysExData;
+  MIDI.MidiInput.OnMidiData := @Self.OnMidiInData;
+  MIDI.MidiInput.OnSysExData := @Self.OnSysExData;
   {$ENDIF}
 
   //fill MIDI ports to ComboBoxes
   cbMidiIn.Items.Clear;
   cbMidiOut.Items.Clear;
-  cbMidiIn.Items.Assign(MidiInput.Devices);
-  cbMidiOut.Items.Assign(MidiOutput.Devices);
+  {$IFDEF WINDOWS}
+  cbMidiIn.Items.Assign(MIDI.MidiInput.Devices);
+  {$ELSE}
+  cbMidiIn.Items.Assign(untPortMIDI.MidiInput.Devices);
+  {$ENDIF}
+  cbMidiOut.Items.Assign(untPortMIDI.MidiOutput.Devices);
 
   //DB Stuff
   DBName := HomeDir + 'PSSSysExDB.sqlite';
@@ -896,7 +911,11 @@ begin
       FMidiIn := cbMidiIn.Text;
       FMidiInInt := cbMidiIn.ItemIndex;
       try
-        MidiInput.Open(FMidiInInt);
+        {$IFDEF WINDOWS}
+        MIDI.MidiInput.Open(FMidiInInt);
+        {$ELSE}
+        untPortMIDI.MidiInput.Open(FMidiInInt);
+        {$ENDIF}
       except
         on e: Exception do PopUp('Could not open' + #13#10 + 'MIDI Input', 2);
       end;
@@ -908,7 +927,7 @@ begin
       FMidiOut := cbMidiOut.Text;
       FMidiOutInt := cbMidiOut.ItemIndex;
       try
-        MidiOutput.Open(FMidiOutInt);
+        untPortMIDI.MidiOutput.Open(FMidiOutInt);
       except
         on e: Exception do PopUp('Could not open' + #13#10 + 'MIDI Output', 2);
       end;
@@ -1140,8 +1159,8 @@ begin
         voiceStream := TMemoryStream.Create;
         FEditVoice.SysExVoiceToStream(CurrentBank, voiceStream);
         frmMIDILog.OutLog('Live preview: ' + StreamToVCEDHex(voiceStream));
-        MidiOutput.SendSysEx(FMidiOutInt, voiceStream);
-        MidiOutput.Send(FMidiOutInt, $C0, 99 + CurrentBank, 0);
+        untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, voiceStream);
+        untPortMIDI.MidiOutput.Send(FMidiOutInt, $C0, 99 + CurrentBank, 0);
       finally
         voiceStream.Free;
       end;
@@ -1281,11 +1300,7 @@ begin
       FBank.SysExBankToStream(bankStream);
       frmMIDILog.OutLog('Send dump: ' + StreamToVCEDHex(bankStream));
       err := MidiOutput.SendSysEx(FMidiOutInt, bankStream);
-      if (err = 0)
-        {$IFNDEF WINDOWS}
-        or (err = 1)
-        {$ENDIF}
-      then
+      if err = pmNoError then
       begin
         PopUp('Bank sent', PopUpDuration);
       end
