@@ -282,7 +282,6 @@ var
   FMidiInInt: integer;
   FMidiOut: string;
   FMidiOutInt: integer;
-  FMidiIsActive: boolean;
   frmMain: TfrmMain;
   LastSysExOpenDir: string;
   LastSysExSaveDir: string;
@@ -768,7 +767,6 @@ begin
     end;
   end;
   if Assigned(frmMIDILog) then frmMIDILog.OutLog('Opened ' + cbMidiBackend.Text + ' output: ' + FMidiOut);
-  FMidiIsActive := True;
 end;
 
 procedure TfrmMain.cbShowLogChange(Sender: TObject);
