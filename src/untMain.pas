@@ -669,7 +669,7 @@ var
     SliderValuesCaptured := False;
   end;
 
-  procedure RunAllControlPass;
+  procedure RunTypedControlPass(AClass: TClass);
   var
     K: Integer;
     Item: TControl;
@@ -677,12 +677,55 @@ var
     for K := 0 to pnBankSlots.ControlCount - 1 do
     begin
       Item := pnBankSlots.Controls[K];
-      if Item.Visible then
+      if Item.Visible and (Item.ClassType = AClass) then
       begin
         Item.Invalidate;
         Item.Update;
       end;
     end;
+  end;
+
+  procedure RunEditPass;
+  var
+    K: Integer;
+    Item: TControl;
+  begin
+    for K := 0 to pnBankSlots.ControlCount - 1 do
+    begin
+      Item := pnBankSlots.Controls[K];
+      if (Item is TMaskEdit) and Item.Visible then
+      begin
+        Item.Invalidate;
+        Item.Update;
+      end;
+    end;
+  end;
+
+  procedure RunOtherPass;
+  var
+    K: Integer;
+    Item: TControl;
+  begin
+    for K := 0 to pnBankSlots.ControlCount - 1 do
+    begin
+      Item := pnBankSlots.Controls[K];
+      if Item.Visible and not (Item is TECSlider) and
+        not (Item is TMaskEdit) then
+      begin
+        Item.Invalidate;
+        Item.Update;
+      end;
+    end;
+  end;
+
+  procedure RunAllControlPass;
+  begin
+    for I := 0 to pnBankSlots.ControlCount - 1 do
+      if pnBankSlots.Controls[I].Visible then
+      begin
+        pnBankSlots.Controls[I].Invalidate;
+        pnBankSlots.Controls[I].Update;
+      end;
   end;
 
   procedure RunGraphPass;
@@ -708,6 +751,8 @@ var
           2: RunAllControlPass;
           3: RunGraphPass;
           4: RunSliderChangePass;
+          5: RunEditPass;
+          6: RunOtherPass;
         end;
       Elapsed := BenchmarkTimestamp - T0;
       Inc(Total, Elapsed);
@@ -796,6 +841,8 @@ begin
     Measure('Editor panel repaint', PanelPasses, 0);
     Measure('Individual TECSlider repaint', SliderPasses, 1);
     Measure('All direct editor controls repaint', ControlPasses, 2);
+    Measure('Individual TMaskEdit repaint', SliderPasses, 5);
+    Measure('Other direct controls repaint', SliderPasses, 6);
     Measure('Envelope graph rebuild + repaint', GraphPasses, 3);
     Measure('Synthetic slider changes + linked UI updates', SliderChangePasses, 4);
 
