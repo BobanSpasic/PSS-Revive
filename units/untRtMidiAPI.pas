@@ -32,6 +32,7 @@ type
     MessageSize: PSizeUInt): Double; cdecl;
   TRtMidiSendMessage = function(Device: TRtMidiHandle; MessageData: PByte;
     MessageLength: LongInt): LongInt; cdecl;
+  TRtMidiGetCompiledApi = function(Apis: PLongInt; ApiCount: Cardinal): LongInt; cdecl;
 
 var
   rtmidi_in_create_default: TRtMidiCreateDefault = nil;
@@ -47,6 +48,7 @@ var
   rtmidi_out_get_port_count: TRtMidiPortCount = nil;
   rtmidi_out_get_port_name: TRtMidiPortName = nil;
   rtmidi_out_send_message: TRtMidiSendMessage = nil;
+  rtmidi_get_compiled_api: TRtMidiGetCompiledApi = nil;
 
 function RtMidiAvailable: Boolean;
 function RtMidiErrorText(Device: TRtMidiHandle): string;
@@ -101,6 +103,7 @@ begin
   Pointer(rtmidi_out_get_port_count) := Resolve('rtmidi_get_port_count');
   Pointer(rtmidi_out_get_port_name) := Resolve('rtmidi_get_port_name');
   Pointer(rtmidi_out_send_message) := Resolve('rtmidi_out_send_message');
+  Pointer(rtmidi_get_compiled_api) := Resolve('rtmidi_get_compiled_api');
 
   Result := Assigned(rtmidi_in_create_default) and Assigned(rtmidi_in_free) and
     Assigned(rtmidi_in_get_port_count) and Assigned(rtmidi_in_get_port_name) and
@@ -108,7 +111,7 @@ begin
     Assigned(rtmidi_in_ignore_types) and Assigned(rtmidi_in_get_message) and
     Assigned(rtmidi_out_create_default) and Assigned(rtmidi_out_free) and
     Assigned(rtmidi_out_get_port_count) and Assigned(rtmidi_out_get_port_name) and
-    Assigned(rtmidi_out_send_message);
+    Assigned(rtmidi_out_send_message) and Assigned(rtmidi_get_compiled_api);
   if not Result then
   begin
     UnloadLibrary(RtMidiLibrary);
@@ -117,8 +120,21 @@ begin
 end;
 
 function RtMidiAvailable: Boolean;
+var
+  Count, I: LongInt;
+  Apis: array of LongInt;
 begin
-  Result := RtMidiLibrary <> dynlibs.NilHandle;
+  Result := False;
+  if RtMidiLibrary = dynlibs.NilHandle then Exit;
+  Count := rtmidi_get_compiled_api(nil, 0);
+  if Count <= 0 then Exit;
+  SetLength(Apis, Count);
+  Count := rtmidi_get_compiled_api(@Apis[0], Length(Apis));
+  if Count <= 0 then Exit;
+  // Only advertise a real platform backend, not RtMidi's dummy API.
+  for I := 0 to Count - 1 do
+    if (Apis[I] = 1) or (Apis[I] = 2) or (Apis[I] = 3) or (Apis[I] = 4) then
+      Exit(True);
 end;
 
 function RtMidiErrorText(Device: TRtMidiHandle): string;
