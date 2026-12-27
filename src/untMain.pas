@@ -603,8 +603,7 @@ begin
     if Assigned(frmMIDILog) then
       frmMIDILog.InLog('MIDI device enumeration: ' + FMidiDevices.LastError);
 
-  if ((FMidiBackend = mibPortMidi) and PortMidiAvailable) or
-    ((FMidiBackend = mibRtMidi) and RtMidiAvailable) then
+  if MidiBackendAvailable(FMidiBackend) then
   begin
     FMidiOutput := TMidiOutputTransport.Create(FMidiBackend);
     FMidiOutput.Refresh;
@@ -652,10 +651,7 @@ procedure TfrmMain.cbMidiBackendChange(Sender: TObject);
 begin
   Unused(Sender);
   if FLoadingMidiSettings then Exit;
-  if SameText(cbMidiBackend.Text, 'RtMidi') then
-    FMidiBackend := mibRtMidi
-  else
-    FMidiBackend := mibPortMidi;
+  FMidiBackend := MidiBackendFromName(cbMidiBackend.Text);
   FMidiInInt := -1;
   FMidiOutInt := -1;
   cbMidiIn.ItemIndex := -1;
@@ -975,8 +971,11 @@ begin
     // Populate only backends whose shared libraries are present and usable.
     FLoadingMidiSettings := True;
     cbMidiBackend.Items.Clear;
-    if PortMidiAvailable then cbMidiBackend.Items.Add('PortMidi');
-    if RtMidiAvailable then cbMidiBackend.Items.Add('RtMidi');
+    if MidiBackendAvailable(mibPortMidi) then cbMidiBackend.Items.Add(MidiBackendDisplayName(mibPortMidi));
+    if MidiBackendAvailable(mibRtMidi) then cbMidiBackend.Items.Add(MidiBackendDisplayName(mibRtMidi));
+    if MidiBackendAvailable(mibAlsa) then cbMidiBackend.Items.Add(MidiBackendDisplayName(mibAlsa));
+    if MidiBackendAvailable(mibCoreMidi) then cbMidiBackend.Items.Add(MidiBackendDisplayName(mibCoreMidi));
+    if MidiBackendAvailable(mibJack) then cbMidiBackend.Items.Add(MidiBackendDisplayName(mibJack));
     cbMidiBackend.Enabled := cbMidiBackend.Items.Count > 0;
     btRefreshMidi.Enabled := cbMidiBackend.Items.Count > 0;
     if cbMidiBackend.Items.Count = 0 then
@@ -984,8 +983,8 @@ begin
     i := cbMidiBackend.Items.IndexOf(ini.ReadString('MIDIBackend', 'PortMidi'));
     if (i < 0) and (cbMidiBackend.Items.Count > 0) then i := 0;
     cbMidiBackend.ItemIndex := i;
-    if (i >= 0) and SameText(cbMidiBackend.Text, 'RtMidi') then
-      FMidiBackend := mibRtMidi
+    if i >= 0 then
+      FMidiBackend := MidiBackendFromName(cbMidiBackend.Text)
     else
       FMidiBackend := mibPortMidi;
     FLoadingMidiSettings := False;
