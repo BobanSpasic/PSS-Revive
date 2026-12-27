@@ -8,15 +8,15 @@ on:
     paths:
       - "scripts/build-portmidi-windows.ps1"
       - "scripts/build-rtmidi-windows.ps1"
-      - "units/MIDI_Layer/untPortMIDI.pas"
-      - "units/MIDI_Layer/untPortMidiDyn.pas"
-      - "units/MIDI_Layer/untRtMidiAPI.pas"
-      - "units/MIDI_Layer/untRtMidiOutput.pas"
-      - "units/MIDI_Layer/untMidiInputThread.pas"
-      - "units/MIDI_Layer/untMidiDeviceEnumerator.pas"
+      - "units/MIDI_Layer/MidiBackendPortMidi.pas"
+      - "units/MIDI_Layer/MidiBackendPortMidiAPI.pas"
+      - "units/MIDI_Layer/MidiBackendRtMidiAPI.pas"
+      - "units/MIDI_Layer/MidiBackendRtMidi.pas"
+      - "units/MIDI_Layer/MidiInputFrontend.pas"
+      - "units/MIDI_Layer/MidiDeviceFrontend.pas"
       - "tools/midi-monitor/**"
       - "docs/MIDI_BACKENDS.md"
-      - "units/MIDI_Layer/MidiTransport.pas"
+      - "units/MIDI_Layer/MidiOutputFrontend.pas"
       - "tests/test_portmidi_transport.lpr"
       - "tests/test_data_integrity.lpr"
       - "units/untSysExUtils.pas"
@@ -49,7 +49,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
-          package = pathlib.Path('units/MIDI_Layer/MidiTransport.lpk')
+          package = pathlib.Path('units/MIDI_Layer/MidiLayer.lpk')
           root = ET.parse(package).getroot()
           entries = root.findall('.//Files/*/Filename')
           assert entries, 'package contains no units'

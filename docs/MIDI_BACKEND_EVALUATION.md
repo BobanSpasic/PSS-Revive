@@ -6,8 +6,8 @@ Status: implementation record for the `midi-transport-rtmidi-evaluation` branch.
 
 The first migration step is to route **Windows MIDI output through the same PortMidi transport layer already used on Linux**. This removes the separate Windows output implementation from the active application path without changing the GUI's send operations.
 
-- New shared unit: `units/untPortMIDI.pas`.
-- Windows and Linux output use `untPortMIDI.MidiOutput`.
+- New shared unit: `units/MidiBackendPortMidi.pas`.
+- Windows and Linux output use `MidiBackendPortMidi.MidiOutput`.
 - Windows and Linux now use the same PortMidi output implementation.
 - MIDI input now uses a dedicated PortMidi polling worker or an application-owned RtMidi worker that manages RtMidi's native callback thread. Both deliver complete variable-length messages.
 - RtMidi output is implemented through the RtMidi C API as well, so the selected backend applies consistently to input and output.
@@ -24,8 +24,8 @@ The GUI continues to depend on a small, consistent output API for enumeration, o
 
 PSS-Revive currently has two unrelated transports:
 
-- Windows output previously used `ext_units/midi.pas`, using Windows Multimedia MIDI APIs; it now uses `units/untPortMIDI.pas`.
-- Linux output previously used `units/untLinuxMIDI.pas`; it now uses the same `units/untPortMIDI.pas`.
+- Windows output previously used `ext_units/midi.pas`, using Windows Multimedia MIDI APIs; it now uses `units/MidiBackendPortMidi.pas`.
+- Linux output previously used `units/untLinuxMIDI.pas`; it now uses the same `units/MidiBackendPortMidi.pas`.
 - Windows Multimedia input and output code is no longer in the active application path.
 
 The GUI contains conditional compilation and assumes PortMidi-style return codes even when using the Windows wrapper. A unified backend can reduce platform-specific behavior and make transmission/input fixes testable in one place.
@@ -36,7 +36,7 @@ RtMidi provides a C++ API and an upstream C interface (`rtmidi_c.h` / `rtmidi_c.
 
 ### Linux / PortMidi
 
-File: `units/untLinuxMIDI.pas` (original implementation; corrected common implementation is now `units/untPortMIDI.pas`).
+File: `units/untLinuxMIDI.pas` (original implementation; corrected common implementation is now `units/MidiBackendPortMidi.pas`).
 
 1. `TMidiOutput` has one shared `stream` field, even though each device's stream is also stored in `FDevices.Objects[]`.
 2. `Open` writes the new stream into the shared field. Opening another output overwrites the first stream reference.
@@ -105,7 +105,7 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 
 ## Current branch implementation notes
 
-- `untPortMIDI` owns one PortMidi stream per selected output device. Each PortMidi input reader owns its own stream in its worker thread.
+- `MidiBackendPortMidi` owns one PortMidi stream per selected output device. Each PortMidi input reader owns its own stream in its worker thread.
 - Opening a second output no longer overwrites the first stream; closing a port closes only that port's handle.
 - Short messages use the requested device's stream.
 - SysEx sending validates all frames before sending and splits concatenated messages at each F7. This is required because a PSS-x80 bank dump is five separate F0...F7 messages in one stream, while PortMidi's SysEx send call sends one message at a time.

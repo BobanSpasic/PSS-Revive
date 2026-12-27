@@ -7,16 +7,19 @@ plain Free Pascal programs, and other FPC GUI applications.
 
 ## Package contents
 
-The reusable MIDI layer lives entirely in `units/MIDI_Layer/`. The Lazarus runtime package is `MidiTransport.lpk`. It packages these
-backend-neutral transport responsibilities:
+The reusable MIDI layer lives entirely in `units/MIDI_Layer/`. The Lazarus runtime package is `MidiLayer.lpk`. The source files are grouped by role:
 
-- `untPortMidiDyn`: optional, dynamically loaded PortMidi C API.
-- `untRtMidiAPI`: optional, dynamically loaded RtMidi C API.
-- `untPortMIDI`: PortMidi device enumeration and output transport.
-- `untRtMidiOutput`: RtMidi output transport.
-- `untMidiInputThread`: threaded input, SysEx assembly, and event delivery.
-- `untMidiDeviceEnumerator`: backend-neutral input/output device enumeration.
-- `MidiTransport`: a backend-neutral output facade with a consistent open, send, close, and error API.
+
+- `MidiBackend`: shared backend identifiers, availability checks, and display-name mapping.
+- `MidiBackendPortMidiAPI`: optional, dynamically loaded PortMidi C API binding.
+- `MidiBackendRtMidiAPI`: optional, dynamically loaded RtMidi C API binding.
+- `MidiBackendPortMidi`: PortMidi-specific device streams, input/output operations, and low-level helpers.
+- `MidiBackendRtMidi`: RtMidi-specific output implementation.
+- `MidiInputFrontend`: backend-neutral threaded input, SysEx assembly, and event delivery.
+- `MidiDeviceFrontend`: backend-neutral input/output device enumeration. This is the public enumeration frontend; applications should not enumerate by calling either vendor API directly.
+- `MidiOutputFrontend`: backend-neutral output facade with a consistent open, send, close, and error API.
+
+The three frontend units (`MidiInputFrontend`, `MidiOutputFrontend`, and `MidiDeviceFrontend`) are peers. `MidiBackend` contains shared backend selection, while the `MidiBackend*` units contain vendor-specific bindings and implementations. The old `untLinuxMIDI.pas` remains as a legacy static-PortMidi compatibility unit and is deliberately excluded from the reusable package.
 
 No PortMidi or RtMidi library is statically linked. Install the runtime library
 for the backend you intend to use; the application can check
@@ -59,7 +62,7 @@ begin
 end;
 ```
 
-The event signatures are declared in `untMidiInputThread`:
+The event signatures are declared in `MidiInputFrontend`:
 - `TOnMidiInData`: short MIDI messages.
 - `TOnSysExData`: complete SysEx messages.
 - `TOnMidiInputError`: asynchronous input errors.
@@ -85,7 +88,7 @@ transport units.
 
 ## Output example
 
-For most applications, use `TMidiOutputTransport` from `MidiTransport`.
+For most applications, use `TMidiOutputTransport` from `MidiOutputFrontend`.
 It presents the same Boolean-returning send API for both backends:
 
 ```pascal
@@ -163,7 +166,7 @@ begin
 end;
 ```
 
-`MidiTransport` is the recommended unified facade. It uses PortMidi for
+`MidiOutputFrontend` is the recommended unified facade. It uses PortMidi for
 `mibPortMidi` and the selected RtMidi API for `mibRtMidi`, `mibCoreMidi`,
 `mibAlsa`. `TRtMidiOutput.Create` also accepts an optional API
 identifier (0 = automatic, 1 = CoreMIDI, 2 = ALSA; 3 = JACK is experimental) for lower-level
@@ -171,7 +174,7 @@ use.
 
 ## Build and dependencies
 
-Open `units/MIDI_Layer/MidiTransport.lpk` in Lazarus and add it as a dependency to the
+Open `units/MIDI_Layer/MidiLayer.lpk` in Lazarus and add it as a dependency to the
 application package/project. For command-line FPC builds, add the repository's
 `units/MIDI_Layer` directory to the unit search path, for example:
 

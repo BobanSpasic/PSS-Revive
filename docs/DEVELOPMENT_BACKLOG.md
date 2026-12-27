@@ -55,7 +55,7 @@ Priority: Critical / High. Address these before release packaging.
 | B-04 | Medium | Open | Improve MIDI error classification: distinguish open failure, disconnection, read failure, malformed SysEx, and queue overflow. |
 | B-05 | Medium | Open | Preserve selected input/output device across refresh using backend identity/name where possible rather than relying only on list indices. |
 | B-06 | Medium | Open | Improve MIDI monitor log: millisecond timestamps, clear/save controls, configurable line/byte limit, and safe rendering of large SysEx messages. |
-| B-07 | Medium | Open | Migrate PortMidi output in `MidiTransport` away from legacy `untPortMIDI` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
+| B-07 | Medium | Open | Migrate PortMidi output in `MidiOutputFrontend` away from legacy `MidiBackendPortMidi` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
 | B-08 | Medium | Needs verification | Test and document PortMidi and RtMidi behavior for real-time bytes interleaved with SysEx, running status, one-byte/two-byte messages, and fragmented SysEx. |
 | B-09 | Medium | Needs verification | Verify backend DLL loading, error reporting, architecture matching, and the GitHub Actions artifact/storage workflow on clean Win32 and x64 runners. |
 | B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer and CoreMIDI through RtMidi; test on Linux/macOS architectures. Linux x86-64 and ARM64 ALSA builds/tests pass, the shared Pascal transport job passes, and Windows x64 PortMidi/RtMidi DLL builds pass. An expanded smoke test exposed a crash on failed JACK initialization when no JACK server is running. The error-message hardening alone did not eliminate it, so JACK is now hidden and guarded as experimental; CI for that guard is pending. macOS CoreMIDI jobs remain pending. |
@@ -128,14 +128,14 @@ These are recorded as completed based on repository work documented before this 
 
 | ID | Status | Completed work |
 |---|---|---|
-| H-01 | Done — source change | Added unified MIDI output facade `MidiTransport` for PortMidi/RtMidi. |
+| H-01 | Done — source change | Added unified MIDI output facade `MidiOutputFrontend` for PortMidi/RtMidi. |
 | H-02 | Done — source change | Routed editor MIDI output through the unified transport. |
 | H-03 | Done — source change | Added dynamic PortMidi API loader, including native error-text resolution. |
 | H-04 | Done — source change | Added dynamic RtMidi API loader. |
 | H-05 | Done — source change | Added MIDI input worker with PortMidi polling and RtMidi callback handling; GUI delivery uses queued callbacks. |
 | H-06 | Done — source change | Added backend-neutral MIDI device enumeration and integrated it into the main form. |
 | H-07 | Done — source change | Preserved PortMidi device labels/order compatibility for existing settings. |
-| H-08 | Done — source cleanup | Removed obsolete `units/untUnPortMIDI.pas` after confirming no active references. The distinct `units/untPortMIDI.pas` remains in use and must not be confused with the removed unit. |
+| H-08 | Done — source cleanup | Removed obsolete `units/untUnPortMIDI.pas` after confirming no active references. The distinct `units/MidiBackendPortMidi.pas` remains in use and must not be confused with the removed unit. |
 | H-09 | Done — source/tooling | Added standalone Lazarus MIDI monitor project under `tools/midi-monitor/`. |
 | H-10 | Done — source/tooling | Added Windows PowerShell scripts to build PortMidi and RtMidi DLLs for Win32/x64. |
 | H-11 | Done — workflow added; repository storage needs confirmation | Added GitHub Actions workflow to build, upload, and commit backend DLLs under `runtime/windows/Win32` and `runtime/windows/x64`. Do not assume DLLs are present until checked on the branch. |
@@ -351,16 +351,16 @@ JACK scope adjustment:
 Completed on `midi-transport-rtmidi-evaluation`:
 
 - Created `units/MIDI_Layer/` and moved the reusable MIDI backend/transport units there:
-  - `MidiTransport.pas`
-  - `untMidiDeviceEnumerator.pas`
-  - `untMidiInputThread.pas`
-  - `untPortMIDI.pas`
-  - `untPortMidiDyn.pas`
-  - `untRtMidiAPI.pas`
-  - `untRtMidiOutput.pas`
+  - `MidiOutputFrontend.pas`
+  - `MidiDeviceFrontend.pas`
+  - `MidiInputFrontend.pas`
+  - `MidiBackendPortMidi.pas`
+  - `MidiBackendPortMidiAPI.pas`
+  - `MidiBackendRtMidiAPI.pas`
+  - `MidiBackendRtMidi.pas`
   - `untLinuxMIDI.pas` (legacy compatibility unit; retained but not part of the reusable runtime package because it depends on the statically linked legacy PortMidi Pascal unit).
-- Moved `MidiTransport.lpk` and the reusable integration guide into `units/MIDI_Layer/`.
-- Added `untMidiDeviceEnumerator` to the Lazarus runtime package, so other MIDI applications can use the shared device enumeration API.
+- Moved `MidiLayer.lpk` and the reusable integration guide into `units/MIDI_Layer/`.
+- Added `MidiDeviceFrontend` to the Lazarus runtime package, so other MIDI applications can use the shared device enumeration API.
 - Updated the PSS-Revive Lazarus project unit paths and search paths.
 - Updated the standalone MIDI monitor Lazarus project search path.
 - Updated CI package-manifest validation and all FPC test compile search paths.
@@ -376,7 +376,18 @@ Verification still required:
 
 ## 2026-12-27 — Rename reusable transport unit and package
 
-- Renamed `units/MIDI_Layer/PSSMidiTransport.pas` to `units/MIDI_Layer/MidiTransport.pas` and the Lazarus package to `MidiTransport.lpk`.
-- Renamed the Pascal unit and Lazarus package identity to `MidiTransport`.
+- Renamed `units/MIDI_Layer/PSSMidiOutputFrontend.pas` to `units/MIDI_Layer/MidiOutputFrontend.pas` and the Lazarus package to `MidiLayer.lpk`.
+- Renamed the Pascal unit and Lazarus package identity to `MidiOutputFrontend`.
 - Updated application, test, monitor, CI, and documentation references on `midi-transport-rtmidi-evaluation`.
 - Verification: source/reference review and package manifest path update; CI and Lazarus IDE builds still need to run.
+
+
+## 2026-12-27 — MIDI backend/frontend naming unification
+
+- Renamed the provider-specific dynamic bindings to `MidiBackendPortMidiAPI` and `MidiBackendRtMidiAPI`.
+- Renamed provider implementations to `MidiBackendPortMidi` and `MidiBackendRtMidi`.
+- Extracted shared backend identity, API mapping, availability, and display-name functions into `MidiBackend.pas`.
+- Renamed the backend-neutral services to the peer frontend units `MidiInputFrontend`, `MidiOutputFrontend`, and `MidiDeviceFrontend`; renamed the Lazarus package to `MidiLayer.lpk`.
+- Updated the editor, tests, and monitor. Both MIDI monitor implementations now enumerate input and output ports through `MidiDeviceFrontend`, not direct RtMidi/PortMidi API calls.
+- `untLinuxMIDI.pas` remains a legacy static-PortMidi compatibility unit and is not included in the reusable package.
+- Verification: source refactor and reference updates committed. CI and Lazarus IDE compilation still required.
