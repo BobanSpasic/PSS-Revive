@@ -1,19 +1,29 @@
 # MIDI backend evaluation
 
-Status: decision record for the `midi-transport-rtmidi-evaluation` branch.
+Status: staged migration record for the `midi-transport-rtmidi-evaluation` branch.
 
-## Decision
+## Immediate change: unify MIDI output
 
-Adopt **RtMidi as the preferred cross-platform MIDI backend**, behind a small Pascal-facing transport interface. Keep the existing Windows Multimedia and Linux PortMidi implementations available temporarily as reference/fallback backends until RtMidi passes the same device, short-message and SysEx tests on supported platforms.
+The first migration step is to route **Windows MIDI output through the same PortMidi transport layer already used on Linux**. This removes the separate Windows output implementation from the active application path without changing the GUI's send operations.
 
-Do not rewrite the GUI around RtMidi. The GUI should depend on a backend-neutral API for enumeration, open/close, short messages, SysEx and input callbacks.
+- New shared unit: `units/untPortMIDI.pas`.
+- Windows and Linux output use `untPortMIDI.MidiOutput`.
+- Windows input remains on the existing Multimedia implementation for now because the GUI uses its MIDI and SysEx callbacks.
+- Linux input remains on the existing PortMidi input wrapper.
+- The old Windows `TMidiOutput` implementation remains in `ext_units/midi.pas` as unused legacy code during this step.
+- Windows now requires a matching-architecture `portmidi.dll`. Build instructions are in the README and `scripts/build-portmidi-windows.ps1`.
+
+This is an intermediate consolidation, not the final RtMidi decision. Once the shared output path is built and tested on both platforms, compare it against RtMidi using the same diagnostic test corpus. Do not remove legacy input code or switch to RtMidi until the replacement passes.
+
+The GUI continues to depend on a small, consistent output API for enumeration, open/close, short messages and SysEx.
 
 ## Why
 
 PSS-Revive currently has two unrelated transports:
 
-- Windows: `ext_units/midi.pas`, using Windows Multimedia MIDI APIs.
-- Unix/Linux: `units/untLinuxMIDI.pas`, using PortMidi.
+- Windows output previously used `ext_units/midi.pas`, using Windows Multimedia MIDI APIs; it now uses `units/untPortMIDI.pas`.
+- Linux output previously used `units/untLinuxMIDI.pas`; it now uses the same `units/untPortMIDI.pas`.
+- Windows input still uses the legacy Windows Multimedia input code.
 
 The GUI contains conditional compilation and assumes PortMidi-style return codes even when using the Windows wrapper. A unified backend can reduce platform-specific behavior and make transmission/input fixes testable in one place.
 
@@ -23,7 +33,7 @@ RtMidi provides a C++ API and an upstream C interface (`rtmidi_c.h` / `rtmidi_c.
 
 ### Linux / PortMidi
 
-File: `units/untLinuxMIDI.pas`.
+File: `units/untLinuxMIDI.pas` (original implementation; corrected common implementation is now `units/untPortMIDI.pas`).
 
 1. `TMidiOutput` has one shared `stream` field, even though each device's stream is also stored in `FDevices.Objects[]`.
 2. `Open` writes the new stream into the shared field. Opening another output overwrites the first stream reference.
@@ -43,7 +53,7 @@ The method calls `midiOutPrepareHeader`, then `midiOutLongMsg`, then immediately
 
 This is a strong candidate for Windows SysEx transmission failures and must be fixed even if the project temporarily retains the native backend.
 
-## RtMidi integration considerations
+## RtMidi integration considerations (next evaluation stage)
 
 - Use upstream `rtmidi_c.h` and `rtmidi_c.cpp`, not a hand-written Pascal-to-C++ class ABI.
 - Build the RtMidi library and C wrapper for each target, preferably as a bundled/shared dependency with documented runtime requirements.
@@ -57,13 +67,14 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 
 ## Migration sequence
 
-1. Add a backend-neutral Pascal interface and preserve the current GUI behavior.
-2. Add an RtMidi C binding unit with explicit handle ownership, bounds checks and useful error text.
-3. Add a diagnostic utility/test that enumerates ports, opens/closes each port, sends short messages and sends a known SysEx frame.
+1. Consolidate output on PortMidi (implemented in this branch).
+2. Build and package the official PortMidi runtime for Windows (build script added; runtime packaging still needs validation).
+3. Add a diagnostic utility/test that enumerates ports, opens/closes each port, sends short messages and sends concatenated SysEx frames.
 4. Test on Linux with ALSA loopback/virtual MIDI and on Windows with a loopback or MIDI monitor before using a physical keyboard.
-5. Run the same tests against the legacy backends to establish a baseline.
-6. Switch the GUI default to RtMidi only after both platform paths pass.
-7. Remove legacy backends only in a later, separately reviewed change.
+5. Correct and unify input handling, including callback/thread behavior.
+6. Compare the shared PortMidi implementation against RtMidi using the same test corpus.
+7. Switch to RtMidi only if it demonstrates a practical reliability or maintenance advantage.
+8. Remove legacy backends only in a later, separately reviewed change.
 
 ## Required transmission tests
 
@@ -87,3 +98,13 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 - PortMidi device API: https://portmidi.github.io/portmidi_docs/group__grp__device.html
 - Windows `midiOutLongMsg`: https://learn.microsoft.com/en-us/windows/win32/api/mmeapi/nf-mmeapi-midioutlongmsg
 - Windows `midiOutUnprepareHeader`: https://learn.microsoft.com/en-us/windows/win32/api/mmeapi/nf-mmeapi-midioutunprepareheader
+
+
+## Current branch implementation notes
+
+- `untPortMIDI` now owns one PortMidi stream per selected device for both input and output.
+- Opening a second output no longer overwrites the first stream; closing a port closes only that port's handle.
+- Short messages use the requested device's stream.
+- SysEx sending validates all frames before sending and splits concatenated messages at each F7. This is required because a PSS-x80 bank dump is five separate F0...F7 messages in one stream, while PortMidi's SysEx send call sends one message at a time.
+- Invalid device indices, unopened ports, empty streams and malformed/incomplete SysEx return explicit PortMidi errors.
+- This source-level change has not yet been compiled or tested against a physical MIDI interface. Windows runtime loading of `portmidi.dll` also remains to be verified.
