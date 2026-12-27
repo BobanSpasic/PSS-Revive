@@ -120,6 +120,10 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
+        <Filename Value="..\units\untMidiDeviceEnumerator.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
         <Filename Value="..\units\PSSMidiTransport.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
