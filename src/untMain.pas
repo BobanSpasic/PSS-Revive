@@ -827,9 +827,9 @@ begin
     end;
 
     Measure('Editor panel repaint', PanelPasses, 0);
-    Measure('Individual TECSlider repaint', SliderPasses, 1);
+    Measure('All TECSlider controls repaint', SliderPasses, 1);
     Measure('All direct editor controls repaint', ControlPasses, 2);
-    Measure('Individual TMaskEdit repaint', SliderPasses, 5);
+    Measure('All TMaskEdit controls repaint', SliderPasses, 5);
     Measure('Other direct controls repaint', SliderPasses, 6);
     Measure('Envelope graph rebuild + repaint', GraphPasses, 3);
     Measure('Synthetic slider changes + linked UI updates', SliderChangePasses, 4);
