@@ -103,12 +103,12 @@ var
 begin
   StopAndWait;
   TThread.RemoveQueuedEvents(Self);
-  FQueueLock.Acquire;
+  EnterCriticalSection(FQueueLock);
   try
     for I := 0 to FPending.Count - 1 do TObject(FPending[I]).Free;
     FPending.Clear;
   finally
-    FQueueLock.Release;
+    LeaveCriticalSection(FQueueLock);
   end;
   FPending.Free;
   FQueueLock.Free;
@@ -474,7 +474,7 @@ begin
     end;
   end;
   FreeAndNil(FSysExStream);
-  if not FStarted then FReady.SetEvent;
+  if not FReadySignaled then SetOpenResult(False, 'MIDI input worker stopped before opening');
 end;
 
 end.
