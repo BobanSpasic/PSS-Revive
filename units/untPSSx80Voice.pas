@@ -451,11 +451,14 @@ var
 begin
   //do not take Transpose and VoiceName into calculation
   aStream := TMemoryStream.Create;
-  for i := 0 to 32 do
-    aStream.WriteByte(FPSSx80_VMEM_Params.params[i]);
-  aStream.Position := 0;
-  Result := THashFactory.TCrypto.CreateSHA2_256().ComputeStream(aStream).ToString();
-  aStream.Free;
+  try
+    for i := 0 to 32 do
+      aStream.WriteByte(FPSSx80_VMEM_Params.params[i]);
+    aStream.Position := 0;
+    Result := THashFactory.TCrypto.CreateSHA2_256().ComputeStream(aStream).ToString();
+  finally
+    aStream.Free;
+  end;
 end;
 
 function TPSSx80VoiceContainer.GetChecksumPart: integer;
@@ -466,12 +469,15 @@ var
 begin
   checksum := 0;
   tmpStream := TMemoryStream.Create;
-  Save_VMEM_ToStream(FPSSx80_VMEM_Params.BANK, tmpStream);
-  tmpStream.Position := 0;
-  for i := 0 to tmpStream.Size - 1 do
-    checksum := checksum + tmpStream.ReadByte;
-  Result := checksum;
-  tmpStream.Free;
+  try
+    Save_VMEM_ToStream(FPSSx80_VMEM_Params.BANK, tmpStream);
+    tmpStream.Position := 0;
+    for i := 0 to tmpStream.Size - 1 do
+      checksum := checksum + tmpStream.ReadByte;
+    Result := checksum;
+  finally
+    tmpStream.Free;
+  end;
 end;
 
 function TPSSx80VoiceContainer.GetChecksum: integer;
