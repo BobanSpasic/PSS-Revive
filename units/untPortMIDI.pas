@@ -1,14 +1,3 @@
-{
- *****************************************************************************
-  See the file COPYING.modifiedLGPL.txt, included in this distribution,
-  for details about the license.
- *****************************************************************************
-
- Unit description:
- Cross-platform PortMidi transport used by PSS-Revive on Windows and Unix.
- Output handles are owned per device; no shared stream is used.
-}
-
 unit untPortMIDI;
 
 {$mode objfpc}{$H+}
@@ -16,10 +5,13 @@ unit untPortMIDI;
 interface
 
 uses
-  Classes, PortMidi, SysUtils;
+  Classes, SysUtils, untPortMidiDyn;
 
 type
-  EMidiDevices = Exception;
+  PmError = TPmError;
+  PmDeviceID = TPmDeviceID;
+  PortMidiStream = TPortMidiStream;
+  PPMDeviceInfo = untPortMidiDyn.PPMDeviceInfo;
 
   TMidiDevices = class
   private
@@ -27,9 +19,8 @@ type
   public
     constructor Create; virtual;
     destructor Destroy; override;
-    function Open(const aDeviceIndex: integer): PmError; virtual; abstract;
-    procedure Close(const aDeviceIndex: integer); virtual; abstract;
-    procedure CloseAll;
+    procedure Refresh; virtual; abstract;
+    procedure CloseAll; virtual;
     function IsOpen(ADeviceIndex: integer): boolean;
     property Devices: TStringList read FDevices;
   end;
@@ -40,8 +31,10 @@ type
     FInStream: array of PortMidiStream;
   public
     constructor Create; override;
-    function Open(const aDeviceIndex: integer): PmError; override;
-    procedure Close(const aDeviceIndex: integer); override;
+    procedure Refresh; override;
+    function DeviceID(ADeviceIndex: integer): PmDeviceID;
+    function Open(const ADeviceIndex: integer): PmError;
+    procedure Close(const ADeviceIndex: integer);
   end;
 
   TMidiOutput = class(TMidiDevices)
@@ -50,13 +43,14 @@ type
     FOutStream: array of PortMidiStream;
   public
     constructor Create; override;
-    function Open(const aDeviceIndex: integer): PmError; override;
-    procedure Close(const aDeviceIndex: integer); override;
-    function SendSysEx(const aDeviceIndex: integer;
-      const aStream: TMemoryStream): PmError;
-    procedure Send(aDeviceIndex: integer; MidiMessage: byte;
+    procedure Refresh; override;
+    function Open(const ADeviceIndex: integer): PmError;
+    procedure Close(const ADeviceIndex: integer);
+    function SendSysEx(const ADeviceIndex: integer;
+      const AStream: TMemoryStream): PmError;
+    procedure Send(ADeviceIndex: integer; MidiMessage: byte;
       Data1: byte; Data2: byte);
-    function SendShort(aDeviceIndex: integer; MidiMessage: byte;
+    function SendShort(ADeviceIndex: integer; MidiMessage: byte;
       Data1: byte; Data2: byte): PmError;
   end;
 
@@ -73,27 +67,19 @@ var
 
 function MidiInput: TMidiInput;
 begin
-  if not Assigned(gMidiInput) then
-    gMidiInput := TMidiInput.Create;
+  if not Assigned(gMidiInput) then gMidiInput := TMidiInput.Create;
   Result := gMidiInput;
 end;
 
 function MidiOutput: TMidiOutput;
 begin
-  if not Assigned(gMidiOutput) then
-    gMidiOutput := TMidiOutput.Create;
+  if not Assigned(gMidiOutput) then gMidiOutput := TMidiOutput.Create;
   Result := gMidiOutput;
 end;
 
 function MidiErrorText(const AError: PmError): string;
-var
-  P: PChar;
 begin
-  P := Pm_GetErrorText(AError);
-  if P <> nil then
-    Result := StrPas(P)
-  else
-    Result := 'Unknown PortMidi error (' + IntToStr(AError) + ')';
+  Result := PortMidiErrorText(AError);
 end;
 
 function ValidateSysExStream(const AStream: TMemoryStream): PmError;
@@ -101,19 +87,14 @@ var
   Data: PByte;
   DataSize, Offset: PtrInt;
 begin
-  if AStream = nil then
-    Exit(pmBadPtr);
+  if AStream = nil then Exit(pmBadPtr);
   DataSize := AStream.Size;
-  if DataSize <= 0 then
-    Exit(pmBadData);
+  if DataSize <= 0 then Exit(pmBadData);
   Data := PByte(AStream.Memory);
-
-  // A bank dump is a concatenation of complete F0...F7 messages.
   Offset := 0;
   while Offset < DataSize do
   begin
-    if Data[Offset] <> $F0 then
-      Exit(pmBadData);
+    if Data[Offset] <> $F0 then Exit(pmBadData);
     Inc(Offset);
     while (Offset < DataSize) and (Data[Offset] <> $F7) do
     begin
@@ -121,8 +102,7 @@ begin
         Exit(pmBadData);
       Inc(Offset);
     end;
-    if Offset >= DataSize then
-      Exit(pmBadData);
+    if Offset >= DataSize then Exit(pmBadData);
     Inc(Offset);
   end;
   Result := pmNoError;
@@ -143,10 +123,9 @@ end;
 
 procedure TMidiDevices.CloseAll;
 var
-  I: integer;
+  I: Integer;
 begin
-  for I := 0 to FDevices.Count - 1 do
-    Close(I);
+  for I := 0 to FDevices.Count - 1 do Close(I);
 end;
 
 function TMidiDevices.IsOpen(ADeviceIndex: integer): boolean;
@@ -156,20 +135,29 @@ begin
 end;
 
 constructor TMidiInput.Create;
-var
-  Info: PPMDeviceInfo;
-  I, N: integer;
 begin
   inherited Create;
-  N := Pm_CountDevices;
+  Refresh;
+end;
+
+procedure TMidiInput.Refresh;
+var
+  Info: PPMDeviceInfo;
+  I, N: Integer;
+begin
+  CloseAll;
+  FDevices.Clear;
+  SetLength(FInDevice, 0);
+  SetLength(FInStream, 0);
+  if not PortMidiAvailable then Exit;
+  N := Pm_CountDevices();
   if N < 0 then Exit;
   for I := 0 to N - 1 do
   begin
     Info := Pm_GetDeviceInfo(I);
     if (Info <> nil) and (Info^.input <> 0) then
     begin
-      FDevices.Add(IntToStr(I) + #9 + StrPas(Info^.name) + #9 +
-        StrPas(Info^.interf));
+      FDevices.Add(IntToStr(I) + #9 + StrPas(Info^.name) + #9 + StrPas(Info^.interf));
       SetLength(FInDevice, Length(FInDevice) + 1);
       SetLength(FInStream, Length(FInStream) + 1);
       FInDevice[High(FInDevice)] := I;
@@ -178,47 +166,62 @@ begin
   end;
 end;
 
-function TMidiInput.Open(const aDeviceIndex: integer): PmError;
+function TMidiInput.DeviceID(ADeviceIndex: integer): PmDeviceID;
 begin
-  if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FInDevice)) then
-    Exit(pmInvalidDeviceId);
-  if FInStream[aDeviceIndex] <> nil then
-    Exit(pmNoError);
-
-  Result := Pm_OpenInput(@FInStream[aDeviceIndex], FInDevice[aDeviceIndex],
-    nil, 256, nil, nil);
-  if Result = pmNoError then
-    FDevices.Objects[aDeviceIndex] := TObject(FInStream[aDeviceIndex])
-  else
-    FInStream[aDeviceIndex] := nil;
+  if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FInDevice)) then
+    Exit(pmNoDevice);
+  Result := FInDevice[ADeviceIndex];
 end;
 
-procedure TMidiInput.Close(const aDeviceIndex: integer);
+function TMidiInput.Open(const ADeviceIndex: integer): PmError;
 begin
-  if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FInStream)) then Exit;
-  if FInStream[aDeviceIndex] <> nil then
+  if not PortMidiAvailable then Exit(pmHostError);
+  if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FInDevice)) then
+    Exit(pmInvalidDeviceId);
+  if FInStream[ADeviceIndex] <> nil then Exit(pmNoError);
+  Result := Pm_OpenInput(@FInStream[ADeviceIndex], FInDevice[ADeviceIndex],
+    nil, 1024, nil, nil);
+  if Result = pmNoError then
+    FDevices.Objects[ADeviceIndex] := TObject(FInStream[ADeviceIndex])
+  else
+    FInStream[ADeviceIndex] := nil;
+end;
+
+procedure TMidiInput.Close(const ADeviceIndex: integer);
+begin
+  if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FInStream)) then Exit;
+  if FInStream[ADeviceIndex] <> nil then
   begin
-    Pm_Close(FInStream[aDeviceIndex]);
-    FInStream[aDeviceIndex] := nil;
+    Pm_Close(FInStream[ADeviceIndex]);
+    FInStream[ADeviceIndex] := nil;
   end;
-  FDevices.Objects[aDeviceIndex] := nil;
+  FDevices.Objects[ADeviceIndex] := nil;
 end;
 
 constructor TMidiOutput.Create;
-var
-  Info: PPMDeviceInfo;
-  I, N: integer;
 begin
   inherited Create;
-  N := Pm_CountDevices;
+  Refresh;
+end;
+
+procedure TMidiOutput.Refresh;
+var
+  Info: PPMDeviceInfo;
+  I, N: Integer;
+begin
+  CloseAll;
+  FDevices.Clear;
+  SetLength(FOutDevice, 0);
+  SetLength(FOutStream, 0);
+  if not PortMidiAvailable then Exit;
+  N := Pm_CountDevices();
   if N < 0 then Exit;
   for I := 0 to N - 1 do
   begin
     Info := Pm_GetDeviceInfo(I);
     if (Info <> nil) and (Info^.output <> 0) then
     begin
-      FDevices.Add(IntToStr(I) + #9 + StrPas(Info^.name) + #9 +
-        StrPas(Info^.interf));
+      FDevices.Add(IntToStr(I) + #9 + StrPas(Info^.name) + #9 + StrPas(Info^.interf));
       SetLength(FOutDevice, Length(FOutDevice) + 1);
       SetLength(FOutStream, Length(FOutStream) + 1);
       FOutDevice[High(FOutDevice)] := I;
@@ -227,90 +230,69 @@ begin
   end;
 end;
 
-function TMidiOutput.Open(const aDeviceIndex: integer): PmError;
+function TMidiOutput.Open(const ADeviceIndex: integer): PmError;
 begin
-  if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FOutDevice)) then
+  if not PortMidiAvailable then Exit(pmHostError);
+  if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FOutDevice)) then
     Exit(pmInvalidDeviceId);
-  if FOutStream[aDeviceIndex] <> nil then
-    Exit(pmNoError);
-
-  Result := Pm_OpenOutput(@FOutStream[aDeviceIndex], FOutDevice[aDeviceIndex],
+  if FOutStream[ADeviceIndex] <> nil then Exit(pmNoError);
+  Result := Pm_OpenOutput(@FOutStream[ADeviceIndex], FOutDevice[ADeviceIndex],
     nil, 256, nil, nil, 0);
-  if (Result = pmNoError) or (Result = pmGotData) then
-    FDevices.Objects[aDeviceIndex] := TObject(FOutStream[aDeviceIndex])
+  if Result = pmNoError then
+    FDevices.Objects[ADeviceIndex] := TObject(FOutStream[ADeviceIndex])
   else
-    FOutStream[aDeviceIndex] := nil;
+    FOutStream[ADeviceIndex] := nil;
 end;
 
-procedure TMidiOutput.Close(const aDeviceIndex: integer);
+procedure TMidiOutput.Close(const ADeviceIndex: integer);
 begin
-  if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FOutStream)) then Exit;
-  if FOutStream[aDeviceIndex] <> nil then
+  if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FOutStream)) then Exit;
+  if FOutStream[ADeviceIndex] <> nil then
   begin
-    Pm_Close(FOutStream[aDeviceIndex]);
-    FOutStream[aDeviceIndex] := nil;
+    Pm_Close(FOutStream[ADeviceIndex]);
+    FOutStream[ADeviceIndex] := nil;
   end;
-  FDevices.Objects[aDeviceIndex] := nil;
+  FDevices.Objects[ADeviceIndex] := nil;
 end;
 
-function TMidiOutput.SendSysEx(const aDeviceIndex: integer;
-  const aStream: TMemoryStream): PmError;
+function TMidiOutput.SendSysEx(const ADeviceIndex: integer;
+  const AStream: TMemoryStream): PmError;
 var
   Data: PByte;
   DataSize, Offset, MessageStart: PtrInt;
 begin
-  if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FOutStream)) then
-    Exit(pmInvalidDeviceId);
-  if FOutStream[aDeviceIndex] = nil then
-    Exit(pmInvalidDeviceId);
-
-  Result := ValidateSysExStream(aStream);
-  if Result <> pmNoError then
-    Exit;
-
-  DataSize := aStream.Size;
-  Data := PByte(aStream.Memory);
-
-  // PortMidi's Pm_WriteSysEx sends one message per call. Split concatenated
-  // bank dumps at F7 while preserving the exact original bytes.
+  if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FOutStream)) or
+    (FOutStream[ADeviceIndex] = nil) then Exit(pmInvalidDeviceId);
+  Result := ValidateSysExStream(AStream);
+  if Result <> pmNoError then Exit;
+  DataSize := AStream.Size;
+  Data := PByte(AStream.Memory);
   Offset := 0;
   Result := pmNoError;
   while Offset < DataSize do
   begin
     MessageStart := Offset;
-    while (Offset < DataSize) and (Data[Offset] <> $F7) do
-      Inc(Offset);
+    while (Offset < DataSize) and (Data[Offset] <> $F7) do Inc(Offset);
     Inc(Offset);
-    Result := Pm_WriteSysEx(FOutStream[aDeviceIndex], 0,
+    Result := Pm_WriteSysEx(FOutStream[ADeviceIndex], 0,
       PChar(@Data[MessageStart]));
-    if Result <> pmNoError then
-      Exit;
+    if Result <> pmNoError then Exit;
   end;
 end;
 
-function TMidiOutput.SendShort(aDeviceIndex: integer; MidiMessage: byte;
+function TMidiOutput.SendShort(ADeviceIndex: integer; MidiMessage: byte;
   Data1: byte; Data2: byte): PmError;
 begin
-  if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FOutStream)) then
-    Exit(pmInvalidDeviceId);
-  if FOutStream[aDeviceIndex] = nil then
-    Exit(pmInvalidDeviceId);
-  Result := Pm_WriteShort(FOutStream[aDeviceIndex], 0,
-    Pm_Message(MidiMessage, Data1, Data2));
+  if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FOutStream)) or
+    (FOutStream[ADeviceIndex] = nil) then Exit(pmInvalidDeviceId);
+  Result := Pm_WriteShort(FOutStream[ADeviceIndex], 0,
+    PortMidiMessage(MidiMessage, Data1, Data2));
 end;
 
-procedure TMidiOutput.Send(aDeviceIndex: integer; MidiMessage: byte;
+procedure TMidiOutput.Send(ADeviceIndex: integer; MidiMessage: byte;
   Data1: byte; Data2: byte);
 begin
-  SendShort(aDeviceIndex, MidiMessage, Data1, Data2);
+  SendShort(ADeviceIndex, MidiMessage, Data1, Data2);
 end;
-
-initialization
-  Pm_Initialize;
-
-finalization
-  FreeAndNil(gMidiInput);
-  FreeAndNil(gMidiOutput);
-  Pm_Terminate;
 
 end.
