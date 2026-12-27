@@ -359,8 +359,8 @@ begin
   Unused(aDeviceIndex);
   Received := False;
   try
+    FCriticalSection.Acquire;
     try
-      FCriticalSection.Acquire;
       VoiceNr := 1;
       if aStream.Size = 72 then
       begin
@@ -373,22 +373,25 @@ begin
           Received := True;
         end;
       end;
-      FCriticalSection.Leave;
     finally
-      if Received then
-      begin
-        if VoiceNr = 5 then VoiceToGUI(VoiceNr);
-        CurrentBank := VoiceNr;
-        LEDYellow(VoiceNr);
-        edSlot01.Text := FBank.GetVoiceName(1);
-        edSlot02.Text := FBank.GetVoiceName(2);
-        edSlot03.Text := FBank.GetVoiceName(3);
-        edSlot04.Text := FBank.GetVoiceName(4);
-        edSlot05.Text := FBank.GetVoiceName(5);
-      end;
+      FCriticalSection.Release;
+    end;
+
+    // Input reader delivers events on the main thread, so all LCL updates are
+    // safe here and never run in a PortMidi/RtMidi worker thread.
+    if Received then
+    begin
+      if VoiceNr = 5 then VoiceToGUI(VoiceNr);
+      CurrentBank := VoiceNr;
+      LEDYellow(VoiceNr);
+      edSlot01.Text := FBank.GetVoiceName(1);
+      edSlot02.Text := FBank.GetVoiceName(2);
+      edSlot03.Text := FBank.GetVoiceName(3);
+      edSlot04.Text := FBank.GetVoiceName(4);
+      edSlot05.Text := FBank.GetVoiceName(5);
     end;
   except
-    on e: Exception do ShowMessage('Exception:' + #13#10 + e.Message);
+    on E: Exception do ShowMessage('MIDI input exception:' + #13#10 + E.Message);
   end;
 end;
 
