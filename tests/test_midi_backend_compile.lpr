@@ -5,11 +5,12 @@ program test_midi_backend_compile;
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
   Classes, SysUtils, untPortMidiDyn, untPortMIDI, untRtMidiAPI,
-  untRtMidiOutput, untMidiInputThread;
+  untRtMidiOutput, untMidiInputThread, PSSMidiTransport;
 
 var
   Reader: TMidiInputReader;
   RtOutput: TRtMidiOutput;
+  UnifiedOutput: TMidiOutputTransport;
 
 begin
   WriteLn('PortMidi available: ', PortMidiAvailable);
@@ -30,6 +31,19 @@ begin
     WriteLn('RtMidi output ports: ', RtOutput.Devices.Count);
   finally
     RtOutput.Free;
+  end;
+
+  UnifiedOutput := TMidiOutputTransport.Create(mibPortMidi);
+  try
+    WriteLn('Unified PortMidi output ports: ', UnifiedOutput.Devices.Count);
+  finally
+    UnifiedOutput.Free;
+  end;
+  UnifiedOutput := TMidiOutputTransport.Create(mibRtMidi);
+  try
+    WriteLn('Unified RtMidi output ports: ', UnifiedOutput.Devices.Count);
+  finally
+    UnifiedOutput.Free;
   end;
 
   Reader := TMidiInputReader.Create(mibPortMidi, 0, -1, nil, nil, nil);
