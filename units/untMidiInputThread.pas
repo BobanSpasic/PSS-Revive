@@ -226,17 +226,20 @@ begin
     for I := 0 to Local.Count - 1 do
     begin
       E := TMidiQueuedEvent(Local[I]);
-      case E.Kind of
-        qekShort:
-          if Assigned(FOnMidiData) then
-            FOnMidiData(FDeviceIndex, E.Status, E.Data1, E.Data2);
-        qekSysEx:
-          if Assigned(FOnSysExData) then
-            FOnSysExData(FDeviceIndex, E.Stream);
-        qekError:
-          if Assigned(FOnError) then FOnError(E.ErrorText);
+      try
+        case E.Kind of
+          qekShort:
+            if Assigned(FOnMidiData) then
+              FOnMidiData(FDeviceIndex, E.Status, E.Data1, E.Data2);
+          qekSysEx:
+            if Assigned(FOnSysExData) then
+              FOnSysExData(FDeviceIndex, E.Stream);
+          qekError:
+            if Assigned(FOnError) then FOnError(E.ErrorText);
+        end;
+      finally
+        E.Free;
       end;
-      E.Free;
     end;
   finally
     Local.Free;
@@ -250,7 +253,7 @@ begin
   // MIDI real-time bytes may be interleaved with a SysEx message.
   if AValue >= $F8 then
   begin
-    QueueShort(AValue, 0, 0);
+    if (AValue <> $F8) and (AValue <> $FE) then QueueShort(AValue, 0, 0);
     Exit;
   end;
 
@@ -296,7 +299,9 @@ begin
   if (FSysExStream = nil) and (B[0] >= $80) and (B[0] <> $F0) then
   begin
     if B[0] >= $F8 then
-      QueueShort(B[0], 0, 0)
+    begin
+      if (B[0] <> $F8) and (B[0] <> $FE) then QueueShort(B[0], 0, 0);
+    end
     else
       QueueShort(B[0], B[1], B[2]);
     Exit;
@@ -324,7 +329,7 @@ begin
     if AData[High(AData)] = $F7 then QueueSysEx(S) else S.Free;
     Exit;
   end;
-  if AData[0] >= $80 then
+  if (AData[0] >= $80) and (AData[0] <> $F8) and (AData[0] <> $FE) then
   begin
     B1 := 0;
     B2 := 0;
