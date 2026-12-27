@@ -64,6 +64,7 @@ type
     lbFontSize: TLabel;
     lbMidiIn: TLabel;
     lbMidiOut: TLabel;
+    lbMidiBackend: TLabel;
     lbCar: TLabel;
     lbPopUpDur: TLabel;
     lnkCredits2: TECLink;
