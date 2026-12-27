@@ -11,6 +11,17 @@ type
   PRtMidiWrapper = ^TRtMidiWrapper;
   TRtMidiWrapper = record
     Ptr: Pointer;
+  end;
+  PRtMidiWrapper6 = ^TRtMidiWrapper6;
+  TRtMidiWrapper6 = record
+    Ptr: Pointer;
+    Data: Pointer;
+    Ok: Boolean;
+    Msg: PChar;
+  end;
+  PRtMidiWrapper61 = ^TRtMidiWrapper61;
+  TRtMidiWrapper61 = record
+    Ptr: Pointer;
     CallbackProxy: Pointer;
     ErrorCallbackProxy: Pointer;
     Ok: Boolean;
@@ -38,6 +49,7 @@ type
   TRtMidiSendMessage = function(Device: TRtMidiHandle; MessageData: PByte;
     MessageLength: LongInt): LongInt; cdecl;
   TRtMidiGetCompiledApi = function(Apis: PLongInt; ApiCount: Cardinal): LongInt; cdecl;
+  TRtMidiGetVersion = function: PChar; cdecl;
 
 var
   rtmidi_in_create_default: TRtMidiCreateDefault = nil;
@@ -56,8 +68,11 @@ var
   rtmidi_out_get_port_name: TRtMidiPortName = nil;
   rtmidi_out_send_message: TRtMidiSendMessage = nil;
   rtmidi_get_compiled_api: TRtMidiGetCompiledApi = nil;
+  rtmidi_get_version: TRtMidiGetVersion = nil;
 
 function RtMidiAvailable: Boolean;
+function RtMidiDeviceOK(Device: TRtMidiHandle): Boolean;
+function RtMidiVersion: string;
 function RtMidiErrorText(Device: TRtMidiHandle): string;
 function RtMidiPortName(Device: TRtMidiHandle; PortNumber: Cardinal): string;
 function RtMidiCheck(Device: TRtMidiHandle; const Operation: string): Boolean;
@@ -66,6 +81,8 @@ implementation
 
 var
   RtMidiLibrary: TLibHandle = dynlibs.NilHandle;
+  RtMidiUsesWrapper61: Boolean = False;
+  RtMidiVersionText: string = '';
 
 function Resolve(const AName: PChar): Pointer;
 begin
@@ -113,6 +130,7 @@ begin
   Pointer(rtmidi_out_get_port_name) := Resolve('rtmidi_get_port_name');
   Pointer(rtmidi_out_send_message) := Resolve('rtmidi_out_send_message');
   Pointer(rtmidi_get_compiled_api) := Resolve('rtmidi_get_compiled_api');
+  Pointer(rtmidi_get_version) := Resolve('rtmidi_get_version');
 
   Result := Assigned(rtmidi_in_create_default) and Assigned(rtmidi_in_free) and
     Assigned(rtmidi_in_get_port_count) and Assigned(rtmidi_in_get_port_name) and
@@ -126,7 +144,30 @@ begin
   begin
     UnloadLibrary(RtMidiLibrary);
     RtMidiLibrary := dynlibs.NilHandle;
+  end
+  else
+  begin
+    RtMidiVersionText := StrPas(rtmidi_get_version());
+    RtMidiUsesWrapper61 := (Pos('6.1', RtMidiVersionText) = 1) or
+      (Pos('6.2', RtMidiVersionText) = 1) or
+      (Pos('6.3', RtMidiVersionText) = 1) or
+      (Pos('7.', RtMidiVersionText) = 1) or
+      (Pos('8.', RtMidiVersionText) = 1);
   end;
+end;
+
+function RtMidiVersion: string;
+begin
+  Result := RtMidiVersionText;
+end;
+
+function RtMidiDeviceOK(Device: TRtMidiHandle): Boolean;
+begin
+  if Device = nil then Exit(False);
+  if RtMidiUsesWrapper61 then
+    Result := PRtMidiWrapper61(Device)^.Ok
+  else
+    Result := PRtMidiWrapper6(Device)^.Ok;
 end;
 
 function RtMidiAvailable: Boolean;
@@ -149,16 +190,16 @@ end;
 
 function RtMidiErrorText(Device: TRtMidiHandle): string;
 begin
-  if (Device <> nil) and (Device^.Msg <> nil) then
-    Result := StrPas(Device^.Msg)
+  if (Device <> nil) and (PRtMidiWrapper61(Device)^.Msg <> nil) then
+    Result := StrPas(PRtMidiWrapper61(Device)^.Msg)
   else
     Result := 'Unknown RtMidi error';
 end;
 
 function RtMidiCheck(Device: TRtMidiHandle; const Operation: string): Boolean;
 begin
-  Result := (Device <> nil) and (Device^.Ok) and (Device^.Ptr <> nil);
-  if not Result and (Device <> nil) and (not Device^.Ok) then
+  Result := (Device <> nil) and (RtMidiDeviceOK(Device)) and (Device^.Ptr <> nil);
+  if not Result and (Device <> nil) and (not RtMidiDeviceOK(Device)) then
     raise Exception.Create(Operation + ': ' + RtMidiErrorText(Device));
   if not Result then
     raise Exception.Create(Operation + ': RtMidi device could not be created');
@@ -171,11 +212,11 @@ var
 begin
   N := 0;
   rtmidi_in_get_port_name(Device, PortNumber, nil, @N);
-  if (not Device^.Ok) or (N <= 0) then
+  if (not RtMidiDeviceOK(Device)) or (N <= 0) then
     raise Exception.Create('Could not query RtMidi port name: ' + RtMidiErrorText(Device));
   SetLength(Buffer, N + 1);
   rtmidi_in_get_port_name(Device, PortNumber, @Buffer[0], @N);
-  if not Device^.Ok then
+  if not RtMidiDeviceOK(Device) then
     raise Exception.Create('Could not read RtMidi port name: ' + RtMidiErrorText(Device));
   Result := StrPas(@Buffer[0]);
 end;
