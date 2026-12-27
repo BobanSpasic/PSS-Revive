@@ -47,25 +47,25 @@ begin
   try
     Check(MidiProtocol.IsValidMidiShortMessage($90, 60, 100),
       'three-byte channel voice message accepted');
-    Check(IsValidMidiShortMessage($C0, 10, 0),
+    Check(MidiProtocol.IsValidMidiShortMessage($C0, 10, 0),
       'two-byte program change accepted');
-    Check(IsValidMidiShortMessage($F2, 1, 2),
+    Check(MidiProtocol.IsValidMidiShortMessage($F2, 1, 2),
       'three-byte song position accepted');
-    Check(IsValidMidiShortMessage($F6, 0, 0),
+    Check(MidiProtocol.IsValidMidiShortMessage($F6, 0, 0),
       'one-byte tune request accepted');
-    Check(IsValidMidiShortMessage($F8, 0, 0),
+    Check(MidiProtocol.IsValidMidiShortMessage($F8, 0, 0),
       'MIDI clock accepted');
-    Check(not IsValidMidiShortMessage($90, $80, 0),
+    Check(not MidiProtocol.IsValidMidiShortMessage($90, $80, 0),
       'channel data byte with high bit set rejected');
-    Check(not IsValidMidiShortMessage($C0, $80, 0),
+    Check(not MidiProtocol.IsValidMidiShortMessage($C0, $80, 0),
       'invalid program change data byte rejected');
-    Check(not IsValidMidiShortMessage($F0, 0, 0),
+    Check(not MidiProtocol.IsValidMidiShortMessage($F0, 0, 0),
       'SysEx start rejected as short message');
-    Check(not IsValidMidiShortMessage($F7, 0, 0),
+    Check(not MidiProtocol.IsValidMidiShortMessage($F7, 0, 0),
       'SysEx end rejected as short message');
-    Check(not IsValidMidiShortMessage($F4, 0, 0),
+    Check(not MidiProtocol.IsValidMidiShortMessage($F4, 0, 0),
       'undefined system common status rejected');
-    Check(not IsValidMidiShortMessage($F9, 0, 0),
+    Check(not MidiProtocol.IsValidMidiShortMessage($F9, 0, 0),
       'undefined real-time status rejected');
 
     Check(not MidiProtocol.ValidateMidiSysExStream(nil), 'nil stream rejected');
@@ -78,7 +78,7 @@ begin
     Stream.Clear;
     for I := 1 to 5 do
       AddFrame(Stream);
-    Check(ValidateSysExStream(Stream) = pmNoError,
+    Check(MidiProtocol.ValidateMidiSysExStream(Stream),
       'five concatenated bank frames accepted');
 
     Stream.Clear;
@@ -86,7 +86,7 @@ begin
     Stream.WriteByte($43);
     Stream.WriteByte($80);
     Stream.WriteByte($F7);
-    Check(ValidateSysExStream(Stream) = pmBadData,
+    Check(not MidiProtocol.ValidateMidiSysExStream(Stream),
       'high-bit payload byte rejected');
 
     Stream.Clear;
@@ -94,19 +94,19 @@ begin
     Stream.WriteByte($43);
     Stream.WriteByte($F0);
     Stream.WriteByte($F7);
-    Check(ValidateSysExStream(Stream) = pmBadData,
+    Check(not MidiProtocol.ValidateMidiSysExStream(Stream),
       'nested start byte rejected');
 
     Stream.Clear;
     Stream.WriteByte($F0);
     Stream.WriteByte($43);
-    Check(ValidateSysExStream(Stream) = pmBadData,
+    Check(not MidiProtocol.ValidateMidiSysExStream(Stream),
       'unterminated frame rejected');
 
     Stream.Clear;
     Stream.WriteByte($43);
     Stream.WriteByte($F7);
-    Check(ValidateSysExStream(Stream) = pmBadData,
+    Check(not MidiProtocol.ValidateMidiSysExStream(Stream),
       'data before F0 rejected');
 
     WriteLn('PortMidi transport validation tests passed.');
