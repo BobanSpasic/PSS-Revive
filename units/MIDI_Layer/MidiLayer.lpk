@@ -8,15 +8,16 @@
         <OtherUnitFiles Value="."/>
       </SearchPaths>
     </CompilerOptions>
-    <Files Count="8">
+    <Files Count="9">
       <Item1><Filename Value="MidiBackendPortMidiAPI.pas"/><UnitName Value="MidiBackendPortMidiAPI"/></Item1>
       <Item2><Filename Value="MidiBackendRtMidiAPI.pas"/><UnitName Value="MidiBackendRtMidiAPI"/></Item2>
       <Item3><Filename Value="MidiBackend.pas"/><UnitName Value="MidiBackend"/></Item3>
-      <Item4><Filename Value="MidiBackendPortMidi.pas"/><UnitName Value="MidiBackendPortMidi"/></Item4>
-      <Item5><Filename Value="MidiBackendRtMidi.pas"/><UnitName Value="MidiBackendRtMidi"/></Item5>
-      <Item6><Filename Value="MidiInputFrontend.pas"/><UnitName Value="MidiInputFrontend"/></Item6>
-      <Item7><Filename Value="MidiDeviceFrontend.pas"/><UnitName Value="MidiDeviceFrontend"/></Item7>
-      <Item8><Filename Value="MidiOutputFrontend.pas"/><UnitName Value="MidiOutputFrontend"/></Item8>
+      <Item4><Filename Value="MidiProtocol.pas"/><UnitName Value="MidiProtocol"/></Item4>
+      <Item5><Filename Value="MidiBackendPortMidi.pas"/><UnitName Value="MidiBackendPortMidi"/></Item4>
+      <Item6><Filename Value="MidiBackendRtMidi.pas"/><UnitName Value="MidiBackendRtMidi"/></Item5>
+      <Item7><Filename Value="MidiInputFrontend.pas"/><UnitName Value="MidiInputFrontend"/></Item6>
+      <Item8><Filename Value="MidiDeviceFrontend.pas"/><UnitName Value="MidiDeviceFrontend"/></Item7>
+      <Item9><Filename Value="MidiOutputFrontend.pas"/><UnitName Value="MidiOutputFrontend"/></Item8>
     </Files>
   </Package>
 </CONFIG>

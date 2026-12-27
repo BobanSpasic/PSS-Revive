@@ -5,7 +5,7 @@ unit MidiBackendRtMidi;
 interface
 
 uses
-  Classes, SysUtils, MidiBackendRtMidiAPI, MidiBackendPortMidi, MidiBackendPortMidiAPI;
+  Classes, SysUtils, MidiBackendRtMidiAPI, MidiProtocol;
 
 type
   TRtMidiOutput = class
@@ -164,7 +164,7 @@ var
   N: LongInt;
 begin
   Result := False;
-  if not IsValidMidiShortMessage(AStatus, AData1, AData2) then
+  if not MidiProtocol.IsValidMidiShortMessage(AStatus, AData1, AData2) then
   begin
     FLastError := 'Invalid MIDI short message';
     Exit;
@@ -205,7 +205,7 @@ begin
     FLastError := 'RtMidi output port is not open';
     Exit;
   end;
-  if ValidateSysExStream(AStream) <> pmNoError then
+  if not MidiProtocol.ValidateMidiSysExStream(AStream) then
   begin
     FLastError := 'Invalid or malformed SysEx stream';
     Exit;

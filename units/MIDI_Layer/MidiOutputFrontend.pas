@@ -6,7 +6,7 @@ interface
 
 uses
   Classes, SysUtils, MidiBackend, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackendRtMidi,
-  MidiDeviceFrontend;
+  MidiDeviceFrontend, MidiProtocol;
 
 type
 
@@ -123,7 +123,7 @@ var
   Err: PmError;
 begin
   Result := False;
-  if not IsValidMidiShortMessage(AStatus, AData1, AData2) then
+  if not MidiProtocol.IsValidMidiShortMessage(AStatus, AData1, AData2) then
   begin
     FLastError := 'Invalid MIDI short message';
     Exit;

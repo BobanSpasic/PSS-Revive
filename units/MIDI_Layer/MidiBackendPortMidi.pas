@@ -5,7 +5,7 @@ unit MidiBackendPortMidi;
 interface
 
 uses
-  Classes, SysUtils, MidiBackendPortMidiAPI;
+  Classes, SysUtils, MidiBackendPortMidiAPI, MidiProtocol;
 
 type
   PmError = TPmError;
@@ -59,73 +59,9 @@ function MidiInput: TMidiInput;
 function MidiOutput: TMidiOutput;
 function MidiErrorText(const AError: PmError): string;
 function ValidateSysExStream(const AStream: TMemoryStream): PmError;
-function IsValidMidiShortMessage(AStatus, AData1, AData2: Byte): Boolean;
-
-implementation
-
-var
-  gMidiInput: TMidiInput = nil;
-  gMidiOutput: TMidiOutput = nil;
-
-function MidiInput: TMidiInput;
-begin
-  if not Assigned(gMidiInput) then gMidiInput := TMidiInput.Create;
-  Result := gMidiInput;
-end;
-
-function MidiOutput: TMidiOutput;
-begin
-  if not Assigned(gMidiOutput) then gMidiOutput := TMidiOutput.Create;
-  Result := gMidiOutput;
-end;
-
-function MidiErrorText(const AError: PmError): string;
-begin
-  Result := PortMidiErrorText(AError);
-end;
-
-function IsValidMidiShortMessage(AStatus, AData1, AData2: Byte): Boolean;
-begin
-  case AStatus of
-    $80..$BF, $E0..$EF:
-      Result := (AData1 < $80) and (AData2 < $80);
-    $C0..$DF:
-      Result := AData1 < $80;
-    $F1, $F3:
-      Result := AData1 < $80;
-    $F2:
-      Result := (AData1 < $80) and (AData2 < $80);
-    $F6, $F8, $FA, $FB, $FC, $FE, $FF:
-      Result := True;
-  else
-    // F0/F7 belong to SysEx framing; F4/F5 and F9/FD are undefined.
-    Result := False;
-  end;
-end;
-
-function ValidateSysExStream(const AStream: TMemoryStream): PmError;
-var
-  Data: PByte;
-  DataSize, Offset: PtrInt;
 begin
   if AStream = nil then Exit(pmBadPtr);
-  DataSize := AStream.Size;
-  if DataSize <= 0 then Exit(pmBadData);
-  Data := PByte(AStream.Memory);
-  Offset := 0;
-  while Offset < DataSize do
-  begin
-    if Data[Offset] <> $F0 then Exit(pmBadData);
-    Inc(Offset);
-    while (Offset < DataSize) and (Data[Offset] <> $F7) do
-    begin
-      if (Data[Offset] > $7F) or (Data[Offset] = $F0) then
-        Exit(pmBadData);
-      Inc(Offset);
-    end;
-    if Offset >= DataSize then Exit(pmBadData);
-    Inc(Offset);
-  end;
+  if not ValidateMidiSysExStream(AStream) then Exit(pmBadData);
   Result := pmNoError;
 end;
 
@@ -304,7 +240,7 @@ end;
 function TMidiOutput.SendShort(ADeviceIndex: integer; MidiMessage: byte;
   Data1: byte; Data2: byte): PmError;
 begin
-  if not IsValidMidiShortMessage(MidiMessage, Data1, Data2) then
+  if not MidiProtocol.IsValidMidiShortMessage(MidiMessage, Data1, Data2) then
     Exit(pmBadData);
   if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FOutStream)) or
     (FOutStream[ADeviceIndex] = nil) then Exit(pmInvalidDeviceId);

@@ -45,7 +45,7 @@ begin
 
   Stream := TMemoryStream.Create;
   try
-    Check(IsValidMidiShortMessage($90, 60, 100),
+    Check(MidiProtocol.IsValidMidiShortMessage($90, 60, 100),
       'three-byte channel voice message accepted');
     Check(IsValidMidiShortMessage($C0, 10, 0),
       'two-byte program change accepted');
@@ -68,12 +68,12 @@ begin
     Check(not IsValidMidiShortMessage($F9, 0, 0),
       'undefined real-time status rejected');
 
-    Check(ValidateSysExStream(nil) = pmBadPtr, 'nil stream rejected');
+    Check(not MidiProtocol.ValidateMidiSysExStream(nil), 'nil stream rejected');
 
-    Check(ValidateSysExStream(Stream) = pmBadData, 'empty stream rejected');
+    Check(not MidiProtocol.ValidateMidiSysExStream(Stream), 'empty stream rejected');
 
     AddFrame(Stream);
-    Check(ValidateSysExStream(Stream) = pmNoError, 'single complete frame accepted');
+    Check(MidiProtocol.ValidateMidiSysExStream(Stream), 'single complete frame accepted');
 
     Stream.Clear;
     for I := 1 to 5 do

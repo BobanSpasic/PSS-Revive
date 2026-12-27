@@ -401,3 +401,5 @@ Verification still required:
 - Renamed the excluded static PortMidi compatibility unit to `MidiBackendPortMidiLegacy.pas`.
 
 - Shared backend selector type is now named `TMidiBackend`, rather than `TMidiInputBackend`, because it is used by input, output, and device-enumeration frontends.
+
+- Added `MidiProtocol.pas` for provider-independent MIDI message and SysEx validation. The RtMidi implementation no longer depends on the PortMidi backend unit.
