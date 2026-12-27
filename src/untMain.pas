@@ -512,7 +512,7 @@ var
   {$IFDEF WINDOWS}
   var Counter, Frequency: Int64;
   {$ELSE}
-  var TV: TTimeVal;
+  var TV: timeval;
   {$ENDIF}
   begin
     {$IFDEF WINDOWS}
@@ -522,7 +522,7 @@ var
       ((QWord(Counter) mod QWord(Frequency)) * 1000000) div
       QWord(Frequency);
     {$ELSE}
-    fpgettimeofday(TV, nil);
+    fpgettimeofday(@TV, nil);
     Result := QWord(TV.tv_sec) * 1000000 + QWord(TV.tv_usec);
     {$ENDIF}
   end;
