@@ -183,9 +183,16 @@ begin
   if SQLite3Con.Connected then
   begin
     SQLQuery.Close;
-    SQLQuery.SQL.Text := 'DELETE FROM VOICES WHERE ID = ''' + aID + ''';';
-    SQLQuery.ExecSQL;
-    SQLTrans.Commit;
+    SQLQuery.SQL.Text := 'DELETE FROM VOICES WHERE ID = :AID';
+    SQLQuery.Params.ParamByName('AID').AsString := aID;
+    SQLTrans.StartTransaction;
+    try
+      SQLQuery.ExecSQL;
+      SQLTrans.Commit;
+    except
+      if SQLTrans.Active then SQLTrans.Rollback;
+      raise;
+    end;
   end
   else
     ShowMessage('No database file assigned');
@@ -243,8 +250,8 @@ begin
     sgDB.BeginUpdate;
     sl := TStringList.Create;
     sl.Delimiter := ';';
-    SQLQuery.SQL.Text := 'SELECT * FROM VOICES WHERE NAME LIKE ''%' +
-      Filter + '%''';
+    SQLQuery.SQL.Text := 'SELECT * FROM VOICES WHERE NAME LIKE :FILTER';
+    SQLQuery.Params.ParamByName('FILTER').AsString := '%' + Filter + '%';
     SQLTrans.StartTransaction;
     SQLQuery.Open;
     while not SQLQuery.EOF do
@@ -321,27 +328,43 @@ var
   wasConnected: boolean;
 begin
   wasConnected := SQLite3Con.Connected;
-
-  SQLite3Con.Close;
-  repeat
-  until not SQLite3Con.Connected;
+  if wasConnected then
+  begin
+    SQLQuery.Close;
+    if SQLTrans.Active then SQLTrans.Commit;
+    SQLite3Con.Close;
+  end;
 
   tmpDataset := TSqlite3Dataset.Create(nil);
-  tmpDataset.FileName := SQLite3Con.DatabaseName;
-  tmpDataset.ExecSQL('VACUUM;');
-  tmpDataset.Free;
-
-  SQLite3Con.Connected := wasConnected;
+  try
+    tmpDataset.FileName := SQLite3Con.DatabaseName;
+    tmpDataset.ExecSQL('VACUUM;');
+  finally
+    tmpDataset.Free;
+    if wasConnected then
+      SQLite3Con.Connected := True;
+  end;
 end;
 
 procedure TSQLProxy.CleanTable(ATable: string);
 begin
+  // Only the application-owned voice table is supported. Never interpolate
+  // arbitrary caller-provided identifiers into SQL.
+  if not SameText(Trim(ATable), 'VOICES') then
+    raise EArgumentException.Create('Unsupported database table: ' + ATable);
+
   if SQLite3Con.Connected then
   begin
     SQLQuery.Close;
-    SQLQuery.SQL.Text := 'DELETE FROM ' + ATable;
-    SQLQuery.ExecSQL;
-    SQLTrans.Commit;
+    SQLQuery.SQL.Text := 'DELETE FROM VOICES';
+    SQLTrans.StartTransaction;
+    try
+      SQLQuery.ExecSQL;
+      SQLTrans.Commit;
+    except
+      if SQLTrans.Active then SQLTrans.Rollback;
+      raise;
+    end;
   end
   else
     ShowMessage('No database file assigned');
