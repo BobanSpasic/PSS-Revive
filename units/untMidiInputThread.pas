@@ -181,13 +181,13 @@ begin
   E := TMidiQueuedEvent.Create;
   E.Kind := qekSysEx;
   E.Stream := AStream;
-  FQueueLock.Acquire;
+  EnterCriticalSection(FQueueLock);
   try
     FPending.Add(E);
     NeedQueue := not FDispatchQueued;
     FDispatchQueued := True;
   finally
-    FQueueLock.Release;
+    LeaveCriticalSection(FQueueLock);
   end;
   if NeedQueue then TThread.Queue(Self, @DispatchPending);
 end;
@@ -200,13 +200,13 @@ begin
   E := TMidiQueuedEvent.Create;
   E.Kind := qekError;
   E.ErrorText := AMessage;
-  FQueueLock.Acquire;
+  EnterCriticalSection(FQueueLock);
   try
     FPending.Add(E);
     NeedQueue := not FDispatchQueued;
     FDispatchQueued := True;
   finally
-    FQueueLock.Release;
+    LeaveCriticalSection(FQueueLock);
   end;
   if NeedQueue then TThread.Queue(Self, @DispatchPending);
 end;
@@ -218,13 +218,13 @@ var
   I: Integer;
 begin
   Local := TList.Create;
-  FQueueLock.Acquire;
+  EnterCriticalSection(FQueueLock);
   try
     Local.Assign(FPending);
     FPending.Clear;
     FDispatchQueued := False;
   finally
-    FQueueLock.Release;
+    LeaveCriticalSection(FQueueLock);
   end;
   try
     for I := 0 to Local.Count - 1 do
