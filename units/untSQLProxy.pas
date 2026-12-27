@@ -339,20 +339,21 @@ var
   wasConnected: boolean;
 begin
   wasConnected := SQLite3Con.Connected;
-  if wasConnected then
-  begin
-    SQLQuery.Close;
-    if SQLTrans.Active then SQLTrans.Commit;
-    SQLite3Con.Close;
-  end;
-
-  tmpDataset := TSqlite3Dataset.Create(nil);
+  tmpDataset := nil;
   try
+    if wasConnected then
+    begin
+      SQLQuery.Close;
+      if SQLTrans.Active then SQLTrans.Commit;
+      SQLite3Con.Close;
+    end;
+
+    tmpDataset := TSqlite3Dataset.Create(nil);
     tmpDataset.FileName := SQLite3Con.DatabaseName;
     tmpDataset.ExecSQL('VACUUM;');
   finally
-    tmpDataset.Free;
-    if wasConnected then
+    FreeAndNil(tmpDataset);
+    if wasConnected and (not SQLite3Con.Connected) then
       SQLite3Con.Connected := True;
   end;
 end;
