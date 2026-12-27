@@ -5,7 +5,7 @@ unit MidiOutputFrontend;
 interface
 
 uses
-  Classes, SysUtils, MidiInputFrontend, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackendRtMidi;
+  Classes, SysUtils, MidiBackend, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackendRtMidi;
 
 type
   TMidiOutputFrontendBackend = TMidiInputBackend;

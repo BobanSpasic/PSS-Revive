@@ -9,10 +9,6 @@ uses
   MidiBackendRtMidiAPI, MidiBackendPortMidi;
 
 type
-  TMidiInputBackend = (mibPortMidi, mibRtMidi, mibCoreMidi, mibAlsa, mibJack);
-
-
-type
   TOnMidiInData = procedure(const ADeviceIndex: integer;
     const AStatus, AData1, AData2: byte) of object;
   TOnSysExData = procedure(const ADeviceIndex: integer;
@@ -78,7 +74,15 @@ type
   end;
 
 implementation
-sageSize: SizeUInt; UserData: Pointer); cdecl;
+
+const
+  MAX_PENDING_EVENTS = 4096;
+  MAX_PENDING_SYSEX_BYTES = 16 * 1024 * 1024;
+  MAX_SYSEX_MESSAGE_BYTES = 1024 * 1024;
+  SYSEX_TIMEOUT_MS = 30000;
+
+procedure RtMidiInputCallback(TimeStamp: Double; MessageData: PByte;
+  MessageSize: SizeUInt; UserData: Pointer); cdecl;
 var
   Reader: TMidiInputReader;
   Data: array of Byte;

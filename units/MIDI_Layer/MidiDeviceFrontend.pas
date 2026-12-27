@@ -5,7 +5,7 @@ unit MidiDeviceFrontend;
 interface
 
 uses
-  Classes, SysUtils, MidiInputFrontend, MidiBackendPortMidiAPI, MidiBackendRtMidiAPI;
+  Classes, SysUtils, MidiBackend, MidiBackendPortMidiAPI, MidiBackendRtMidiAPI;
 
 type
   { Enumerates devices through the selected native backend. For PortMidi,

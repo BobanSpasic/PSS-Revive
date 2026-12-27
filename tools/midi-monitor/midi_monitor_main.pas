@@ -6,8 +6,8 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs,
-  MidiBackendPortMidiAPI, MidiBackendPortMidi, MidiBackendRtMidiAPI, MidiInputFrontend,
-  MidiOutputFrontend;
+  MidiBackendPortMidiAPI, MidiBackend, MidiInputFrontend,
+  MidiDeviceFrontend, MidiOutputFrontend;
 
 type
   TMidiMonitorForm = class(TForm)
@@ -15,6 +15,7 @@ type
     FBackend: TMidiInputBackend;
     FInput: TMidiInputReader;
     FOutput: TMidiOutputTransport;
+    FDevices: TMidiDeviceEnumerator;
     FLeft, FRight: TPanel;
     FBackendBox, FInputBox, FOutputBox: TComboBox;
     FHexMemo, FIncomingMemo: TMemo;
@@ -65,6 +66,7 @@ destructor TMidiMonitorForm.Destroy;
 begin
   StopInput;
   CloseOutput;
+  FreeAndNil(FDevices);
   inherited Destroy;
 end;
 
@@ -220,41 +222,18 @@ begin
 end;
 
 procedure TMidiMonitorForm.RefreshPorts;
-var
-  D: TRtMidiHandle;
-  N, I: Cardinal;
 begin
   StopInput;
   CloseOutput;
+  FreeAndNil(FDevices);
   FInputBox.Items.Clear;
   FOutputBox.Items.Clear;
   if FBackendBox.ItemIndex < 0 then Exit;
   FBackend := SelectedBackend;
-  if FBackend = mibPortMidi then
-  begin
-    MidiInput.Refresh;
-    MidiOutput.Refresh;
-    FInputBox.Items.Assign(MidiInput.Devices);
-    FOutputBox.Items.Assign(MidiOutput.Devices);
-  end
-  else if MidiBackendAvailable(FBackend) then
-  begin
-    D := RtMidiCreateInputForApi(RtMidiApiForBackend(FBackend));
-    try
-      if (D <> nil) and (D^.Ptr <> nil) and RtMidiDeviceOK(D) then
-      begin
-        N := rtmidi_in_get_port_count(D);
-        if RtMidiDeviceOK(D) and (N > 0) then
-          for I := 0 to N - 1 do
-            FInputBox.Items.Add(RtMidiPortName(D, I));
-      end;
-    finally
-      if D <> nil then rtmidi_in_free(D);
-    end;
-    FOutput := TMidiOutputTransport.Create(FBackend);
-    FOutputBox.Items.Assign(FOutput.Devices);
-    FreeAndNil(FOutput);
-  end;
+  if not MidiBackendAvailable(FBackend) then Exit;
+  FDevices := TMidiDeviceEnumerator.Create(FBackend);
+  FInputBox.Items.Assign(FDevices.Inputs);
+  FOutputBox.Items.Assign(FDevices.Outputs);
   if FInputBox.Items.Count > 0 then FInputBox.ItemIndex := 0;
   if FOutputBox.Items.Count > 0 then FOutputBox.ItemIndex := 0;
   FStatus.SimpleText := Format('%d input / %d output ports',
@@ -288,7 +267,8 @@ begin
   FBackend := SelectedBackend;
   DeviceID := pmNoDevice;
   if FBackend = mibPortMidi then
-    DeviceID := MidiInput.DeviceID(FInputBox.ItemIndex);
+    if FDevices <> nil then
+      DeviceID := FDevices.PortMidiInputDeviceID(FInputBox.ItemIndex);
   FInput := TMidiInputReader.Create(FBackend, FInputBox.ItemIndex, DeviceID,
     @InputShort, @InputSysEx, @InputError);
   if not FInput.StartAndWait then

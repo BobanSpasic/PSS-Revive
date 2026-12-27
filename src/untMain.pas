@@ -19,7 +19,7 @@ uses
   Grids, Spin, atshapeline, ECEditBtns, ECLink, ECSlider, ECSpinCtrls, Types,
   LCLIntf, LazFileUtils, LCLType, MaskEdit, Buttons, AdvLed, LazUTF8,
   TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport,
-  MidiBackendPortMidiAPI, MidiInputFrontend, MidiDeviceFrontend, MidiOutputFrontend
+  MidiBackendPortMidiAPI, MidiBackend, MidiInputFrontend, MidiDeviceFrontend, MidiOutputFrontend
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
   untMiniINI, untPopUp, untVMEM_View, untLog, untConversions;
 

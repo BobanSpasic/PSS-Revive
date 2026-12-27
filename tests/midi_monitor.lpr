@@ -4,8 +4,8 @@ program midi_monitor;
 
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
-  Classes, SysUtils, MidiBackendPortMidiAPI, MidiBackendPortMidi, MidiBackendRtMidiAPI,
-  MidiBackend, MidiInputFrontend, MidiDeviceFrontend;
+  Classes, SysUtils, MidiBackendPortMidiAPI, MidiBackend,
+  MidiInputFrontend, MidiDeviceFrontend;
 
 type
   TMidiMonitor = class
@@ -61,46 +61,28 @@ end;
 
 procedure ListPorts;
 var
+  Backend: TMidiInputBackend;
+  Devices: TMidiDeviceEnumerator;
   I: Integer;
-  D: TRtMidiHandle;
-  Count: Cardinal;
 begin
-  WriteLn('PortMidi:');
-  if PortMidiAvailable then
-  begin
-    MidiInput.Refresh;
-    for I := 0 to MidiInput.Devices.Count - 1 do
-      WriteLn(Format('  %d: %s', [I, MidiInput.Devices[I]]));
-    if MidiInput.Devices.Count = 0 then WriteLn('  (no input ports)');
-  end
-  else
-    WriteLn('  (runtime unavailable)');
-
-  WriteLn('RtMidi ', RtMidiVersion, ':');
-  if not RtMidiAvailable then
-  begin
-    WriteLn('  (runtime/API unavailable)');
-    Exit;
-  end;
-  D := rtmidi_in_create_default();
-  try
-    if (D = nil) or (D^.Ptr = nil) or (not RtMidiDeviceOK(D)) then
+  for Backend := Low(TMidiInputBackend) to High(TMidiInputBackend) do
+    if MidiBackendAvailable(Backend) then
     begin
-      WriteLn('  (could not create input enumerator: ', RtMidiErrorText(D), ')');
-      Exit;
+      Devices := TMidiDeviceEnumerator.Create(Backend);
+      try
+        WriteLn(MidiBackendDisplayName(Backend), ':');
+        WriteLn('  Input ports:');
+        if Devices.Inputs.Count = 0 then WriteLn('    (none)');
+        for I := 0 to Devices.Inputs.Count - 1 do
+          WriteLn(Format('    %d: %s', [I, Devices.Inputs[I]]));
+        WriteLn('  Output ports:');
+        if Devices.Outputs.Count = 0 then WriteLn('    (none)');
+        for I := 0 to Devices.Outputs.Count - 1 do
+          WriteLn(Format('    %d: %s', [I, Devices.Outputs[I]]));
+      finally
+        Devices.Free;
+      end;
     end;
-    Count := rtmidi_in_get_port_count(D);
-    if not RtMidiDeviceOK(D) then
-    begin
-      WriteLn('  (enumeration failed: ', RtMidiErrorText(D), ')');
-      Exit;
-    end;
-    if Count = 0 then WriteLn('  (no input ports)');
-    for I := 0 to Integer(Count) - 1 do
-      WriteLn(Format('  %d: %s', [I, RtMidiPortName(D, I)]));
-  finally
-    if D <> nil then rtmidi_in_free(D);
-  end;
 end;
 
 var
@@ -110,6 +92,7 @@ var
   Duration, StartedAt: QWord;
   Reader: TMidiInputReader;
   Monitor: TMidiMonitor;
+  Devices: TMidiDeviceEnumerator;
   DeviceID: TPmDeviceID;
   FoundBackend, FoundDevice: Boolean;
 begin
@@ -169,30 +152,17 @@ begin
 
   FoundDevice := False;
   DeviceID := pmNoDevice;
-  if Backend = mibPortMidi then
-  begin
-    if not PortMidiAvailable then
+  Devices := TMidiDeviceEnumerator.Create(Backend);
+  try
+    if DeviceIndex < Devices.Inputs.Count then
     begin
-      WriteLn(StdErr, 'PortMidi runtime is unavailable.');
-      Halt(2);
-    end;
-    MidiInput.Refresh;
-    if DeviceIndex < MidiInput.Devices.Count then
-    begin
-      DeviceID := MidiInput.DeviceID(DeviceIndex);
+      if Backend = mibPortMidi then
+        DeviceID := Devices.PortMidiInputDeviceID(DeviceIndex);
       FoundDevice := True;
-      WriteLn('Selected PortMidi input: ', MidiInput.Devices[DeviceIndex]);
+      WriteLn('Selected input: ', Devices.Inputs[DeviceIndex]);
     end;
-  end
-  else
-  begin
-    if not RtMidiAvailable then
-    begin
-      WriteLn(StdErr, 'RtMidi runtime/API is unavailable.');
-      Halt(2);
-    end;
-    FoundDevice := True; // The worker validates the current device index.
-    WriteLn('Selected RtMidi input index: ', DeviceIndex);
+  finally
+    Devices.Free;
   end;
 
   if not FoundDevice then
