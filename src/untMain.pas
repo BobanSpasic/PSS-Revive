@@ -259,6 +259,7 @@ type
     FRtMidiOutput: TRtMidiOutput;
     FMidiBackend: TMidiInputBackend;
     FLoadingMidiSettings: Boolean;
+    FLastMidiError: string;
     procedure RefreshMidiDevices;
     procedure StopMidiInput;
     procedure CloseMidiOutput;
@@ -565,70 +566,176 @@ begin
   end;
 end;
 
-procedure TfrmMain.cbMidiInChange(Sender: TObject);
-var
-  i: integer;
-  err: PmError;
+procedure TfrmMain.StopMidiInput;
 begin
-  {$IFDEF WINDOWS}
-  for i := 0 to MIDI.MidiInput.Devices.Count - 1 do
-    MIDI.MidiInput.Close(i);
-  {$ELSE}
-  for i := 0 to untPortMIDI.MidiInput.Devices.Count - 1 do
-    untPortMIDI.MidiInput.Close(i);
-  {$ENDIF}
-  if cbMidiIn.ItemIndex <> -1 then
+  FreeAndNil(FMidiReader);
+  FMidiInInt := -1;
+  FMidiIn := '';
+end;
+
+procedure TfrmMain.CloseMidiOutput;
+begin
+  if Assigned(FRtMidiOutput) then FRtMidiOutput.Close;
+  if PortMidiAvailable then untPortMIDI.MidiOutput.CloseAll;
+  FMidiOutInt := -1;
+  FMidiOut := '';
+end;
+
+procedure TfrmMain.RefreshMidiDevices;
+var
+  D: TRtMidiHandle;
+  N, I: Cardinal;
+begin
+  StopMidiInput;
+  CloseMidiOutput;
+  cbMidiIn.Items.Clear;
+  cbMidiOut.Items.Clear;
+
+  if FMidiBackend = mibPortMidi then
   begin
-    FMidiIn := cbMidiIn.Text;
-    FMidiInInt := cbMidiIn.ItemIndex;
-    {$IFDEF WINDOWS}
-    err := MIDI.MidiInput.Open(FMidiInInt);
-    {$ELSE}
-    err := untPortMIDI.MidiInput.Open(FMidiInInt);
-    {$ENDIF}
-    if err = pmNoError then
-    begin
-      frmMIDILog.InLog('Opening port ' + IntToStr(FMidiInInt) + ' successfull');
-      FMidiIsActive := True;
-    end
+    untPortMIDI.MidiInput.Refresh;
+    untPortMIDI.MidiOutput.Refresh;
+    cbMidiIn.Items.Assign(untPortMIDI.MidiInput.Devices);
+    cbMidiOut.Items.Assign(untPortMIDI.MidiOutput.Devices);
+  end
+  else if RtMidiAvailable then
+  begin
+    D := rtmidi_in_create_default();
+    try
+      if (D <> nil) and (D^.Ptr <> nil) and D^.Ok then
+      begin
+        N := rtmidi_in_get_port_count(D);
+        if D^.Ok then
+          for I := 0 to N - 1 do
+            cbMidiIn.Items.Add(RtMidiPortName(D, I));
+      end;
+    finally
+      if D <> nil then rtmidi_in_free(D);
+    end;
+    if not Assigned(FRtMidiOutput) then FRtMidiOutput := TRtMidiOutput.Create;
+    FRtMidiOutput.Refresh;
+    cbMidiOut.Items.Assign(FRtMidiOutput.Devices);
+  end;
+end;
+
+procedure TfrmMain.OnMidiInputError(const AMessage: string);
+begin
+  if Assigned(frmMIDILog) then frmMIDILog.InLog('MIDI input error: ' + AMessage);
+end;
+
+function TfrmMain.SendMidiSysEx(const AStream: TMemoryStream): TPmError;
+begin
+  if FMidiOutInt < 0 then Exit(pmInvalidDeviceId);
+  if FMidiBackend = mibPortMidi then
+  begin
+    Result := untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, AStream);
+    FLastMidiError := MidiErrorText(Result);
+  end
+  else
+  begin
+    if Assigned(FRtMidiOutput) and FRtMidiOutput.SendSysEx(AStream) then
+      Result := pmNoError
     else
     begin
-      {$IFDEF WINDOWS}
-      frmMIDILog.InLog('Opening port ' + IntToStr(FMidiInInt) +
-        ' failed: ' + untUnPortMIDI.Pm_GetErrorText(err));
-      {$ELSE}
-      frmMIDILog.InLog('Opening port ' + IntToStr(FMidiInInt) +
-        ' failed: ' + MidiErrorText(err));
-      {$ENDIF}
-      cbMidiIn.ItemIndex := -1;
+      Result := pmHostError;
+      if Assigned(FRtMidiOutput) then FLastMidiError := FRtMidiOutput.ErrorText
+      else FLastMidiError := 'RtMidi output is not available';
     end;
+  end;
+end;
+
+procedure TfrmMain.SendMidiShort(AStatus, AData1, AData2: Byte);
+begin
+  if FMidiOutInt < 0 then Exit;
+  if FMidiBackend = mibPortMidi then
+    untPortMIDI.MidiOutput.Send(FMidiOutInt, AStatus, AData1, AData2)
+  else if Assigned(FRtMidiOutput) then
+  begin
+    if not FRtMidiOutput.SendShort(AStatus, AData1, AData2) then
+      FLastMidiError := FRtMidiOutput.ErrorText;
+  end;
+end;
+
+procedure TfrmMain.cbMidiBackendChange(Sender: TObject);
+begin
+  Unused(Sender);
+  if FLoadingMidiSettings then Exit;
+  if SameText(cbMidiBackend.Text, 'RtMidi') then
+    FMidiBackend := mibRtMidi
+  else
+    FMidiBackend := mibPortMidi;
+  FMidiInInt := -1;
+  FMidiOutInt := -1;
+  RefreshMidiDevices;
+end;
+
+procedure TfrmMain.cbMidiInChange(Sender: TObject);
+var
+  DeviceID: TPmDeviceID;
+begin
+  Unused(Sender);
+  StopMidiInput;
+  if cbMidiIn.ItemIndex < 0 then Exit;
+
+  FMidiIn := cbMidiIn.Text;
+  FMidiInInt := cbMidiIn.ItemIndex;
+  if FMidiBackend = mibPortMidi then
+    DeviceID := untPortMIDI.MidiInput.DeviceID(FMidiInInt)
+  else
+    DeviceID := -1;
+
+  FMidiReader := TMidiInputReader.Create(FMidiBackend, FMidiInInt, DeviceID,
+    @Self.OnMidiInData, @Self.OnSysExData, @Self.OnMidiInputError);
+  if FMidiReader.StartAndWait then
+  begin
+    frmMIDILog.InLog('Opened ' + cbMidiBackend.Text + ' input: ' + FMidiIn);
+    FMidiIsActive := True;
+  end
+  else
+  begin
+    frmMIDILog.InLog('Could not open MIDI input: ' + FMidiReader.ErrorText);
+    FreeAndNil(FMidiReader);
+    FMidiInInt := -1;
+    cbMidiIn.ItemIndex := -1;
   end;
 end;
 
 procedure TfrmMain.cbMidiOutChange(Sender: TObject);
 var
-  i: integer;
-  err: PmError;
+  Err: TPmError;
 begin
-  for i := 0 to untPortMIDI.MidiOutput.Devices.Count - 1 do
-    untPortMIDI.MidiOutput.Close(i);
-  if cbMidiOut.ItemIndex <> -1 then
+  Unused(Sender);
+  CloseMidiOutput;
+  if cbMidiOut.ItemIndex < 0 then Exit;
+
+  FMidiOut := cbMidiOut.Text;
+  FMidiOutInt := cbMidiOut.ItemIndex;
+  if FMidiBackend = mibPortMidi then
   begin
-    FMidiOut := cbMidiOut.Text;
-    FMidiOutInt := cbMidiOut.ItemIndex;
-    err := untPortMIDI.MidiOutput.Open(FMidiOutInt);
-    if err = pmNoError then
+    Err := untPortMIDI.MidiOutput.Open(FMidiOutInt);
+    if Err <> pmNoError then
     begin
-      frmMIDILog.OutLog('Opening port ' + IntToStr(FMidiOutInt) + ' successful');
-      FMidiIsActive := True;
-    end
-    else
-    begin
-      frmMIDILog.OutLog('Opening port ' + IntToStr(FMidiOutInt) +
-        ' failed: ' + MidiErrorText(err));
+      FLastMidiError := MidiErrorText(Err);
+      frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
+      FMidiOutInt := -1;
       cbMidiOut.ItemIndex := -1;
+      Exit;
+    end;
+  end
+  else
+  begin
+    if (not Assigned(FRtMidiOutput)) or (not FRtMidiOutput.Open(FMidiOutInt)) then
+    begin
+      if Assigned(FRtMidiOutput) then FLastMidiError := FRtMidiOutput.ErrorText
+      else FLastMidiError := 'RtMidi is not available';
+      frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
+      FMidiOutInt := -1;
+      cbMidiOut.ItemIndex := -1;
+      Exit;
     end;
   end;
+  frmMIDILog.OutLog('Opened ' + cbMidiBackend.Text + ' output: ' + FMidiOut);
+  FMidiIsActive := True;
 end;
 
 procedure TfrmMain.cbShowLogChange(Sender: TObject);
