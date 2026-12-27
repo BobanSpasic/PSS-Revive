@@ -124,7 +124,7 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\PSSMidiTransport.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiTransport.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>

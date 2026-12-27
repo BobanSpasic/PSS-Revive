@@ -55,7 +55,7 @@ Priority: Critical / High. Address these before release packaging.
 | B-04 | Medium | Open | Improve MIDI error classification: distinguish open failure, disconnection, read failure, malformed SysEx, and queue overflow. |
 | B-05 | Medium | Open | Preserve selected input/output device across refresh using backend identity/name where possible rather than relying only on list indices. |
 | B-06 | Medium | Open | Improve MIDI monitor log: millisecond timestamps, clear/save controls, configurable line/byte limit, and safe rendering of large SysEx messages. |
-| B-07 | Medium | Open | Migrate PortMidi output in `PSSMidiTransport` away from legacy `untPortMIDI` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
+| B-07 | Medium | Open | Migrate PortMidi output in `MidiTransport` away from legacy `untPortMIDI` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
 | B-08 | Medium | Needs verification | Test and document PortMidi and RtMidi behavior for real-time bytes interleaved with SysEx, running status, one-byte/two-byte messages, and fragmented SysEx. |
 | B-09 | Medium | Needs verification | Verify backend DLL loading, error reporting, architecture matching, and the GitHub Actions artifact/storage workflow on clean Win32 and x64 runners. |
 | B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer and CoreMIDI through RtMidi; test on Linux/macOS architectures. Linux x86-64 and ARM64 ALSA builds/tests pass, the shared Pascal transport job passes, and Windows x64 PortMidi/RtMidi DLL builds pass. An expanded smoke test exposed a crash on failed JACK initialization when no JACK server is running. The error-message hardening alone did not eliminate it, so JACK is now hidden and guarded as experimental; CI for that guard is pending. macOS CoreMIDI jobs remain pending. |
@@ -128,7 +128,7 @@ These are recorded as completed based on repository work documented before this 
 
 | ID | Status | Completed work |
 |---|---|---|
-| H-01 | Done — source change | Added unified MIDI output facade `PSSMidiTransport` for PortMidi/RtMidi. |
+| H-01 | Done — source change | Added unified MIDI output facade `MidiTransport` for PortMidi/RtMidi. |
 | H-02 | Done — source change | Routed editor MIDI output through the unified transport. |
 | H-03 | Done — source change | Added dynamic PortMidi API loader, including native error-text resolution. |
 | H-04 | Done — source change | Added dynamic RtMidi API loader. |
@@ -351,7 +351,7 @@ JACK scope adjustment:
 Completed on `midi-transport-rtmidi-evaluation`:
 
 - Created `units/MIDI_Layer/` and moved the reusable MIDI backend/transport units there:
-  - `PSSMidiTransport.pas`
+  - `MidiTransport.pas`
   - `untMidiDeviceEnumerator.pas`
   - `untMidiInputThread.pas`
   - `untPortMIDI.pas`
@@ -359,7 +359,7 @@ Completed on `midi-transport-rtmidi-evaluation`:
   - `untRtMidiAPI.pas`
   - `untRtMidiOutput.pas`
   - `untLinuxMIDI.pas` (legacy compatibility unit; retained but not part of the reusable runtime package because it depends on the statically linked legacy PortMidi Pascal unit).
-- Moved `PSSMidiTransport.lpk` and the reusable integration guide into `units/MIDI_Layer/`.
+- Moved `MidiTransport.lpk` and the reusable integration guide into `units/MIDI_Layer/`.
 - Added `untMidiDeviceEnumerator` to the Lazarus runtime package, so other MIDI applications can use the shared device enumeration API.
 - Updated the PSS-Revive Lazarus project unit paths and search paths.
 - Updated the standalone MIDI monitor Lazarus project search path.
@@ -372,3 +372,11 @@ Verification still required:
 - GitHub Actions run 133 (`52155726192`) passed the relocated package-manifest validation and all Pascal transport compilation/tests, including the moved units. Linux x86-64 and ARM64 ALSA jobs and the Windows x64 backend build also passed. macOS Intel and Apple Silicon CoreMIDI jobs were still queued at the time of this update.
 - Open/build the PSS-Revive and MIDI monitor Lazarus projects to verify IDE path resolution.
 - Check any downstream applications using the former `units` or `midi` paths; they must add `units/MIDI_Layer` to their search path and open the new package location.
+
+
+## 2026-12-27 — Rename reusable transport unit and package
+
+- Renamed `units/MIDI_Layer/PSSMidiTransport.pas` to `units/MIDI_Layer/MidiTransport.pas` and the Lazarus package to `MidiTransport.lpk`.
+- Renamed the Pascal unit and Lazarus package identity to `MidiTransport`.
+- Updated application, test, monitor, CI, and documentation references on `midi-transport-rtmidi-evaluation`.
+- Verification: source/reference review and package manifest path update; CI and Lazarus IDE builds still need to run.

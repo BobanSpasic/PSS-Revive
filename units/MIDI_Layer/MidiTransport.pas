@@ -1,4 +1,4 @@
-unit PSSMidiTransport;
+unit MidiTransport;
 
 {$mode objfpc}{$H+}
 

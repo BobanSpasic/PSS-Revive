@@ -6,7 +6,7 @@ uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
   Classes, SysUtils, untPortMidiDyn, untPortMIDI, untRtMidiAPI,
   untRtMidiOutput, untMidiInputThread, untMidiDeviceEnumerator,
-  PSSMidiTransport;
+  MidiTransport;
 
 var
   Reader: TMidiInputReader;

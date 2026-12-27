@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <CONFIG>
   <Package Version="4">
-    <Name Value="PSSMidiTransport"/>
+    <Name Value="MidiTransport"/>
     <Type Value="RunTimeOnly"/>
     <CompilerOptions>
       <SearchPaths>
@@ -15,7 +15,7 @@
       <Item4><Filename Value="untRtMidiOutput.pas"/><UnitName Value="untRtMidiOutput"/></Item4>
       <Item5><Filename Value="untMidiInputThread.pas"/><UnitName Value="untMidiInputThread"/></Item5>
       <Item6><Filename Value="untMidiDeviceEnumerator.pas"/><UnitName Value="untMidiDeviceEnumerator"/></Item6>
-      <Item7><Filename Value="PSSMidiTransport.pas"/><UnitName Value="PSSMidiTransport"/></Item7>
+      <Item7><Filename Value="MidiTransport.pas"/><UnitName Value="MidiTransport"/></Item7>
     </Files>
   </Package>
 </CONFIG>

@@ -16,7 +16,7 @@ on:
       - "units/MIDI_Layer/untMidiDeviceEnumerator.pas"
       - "tools/midi-monitor/**"
       - "docs/MIDI_BACKENDS.md"
-      - "units/MIDI_Layer/PSSMidiTransport.pas"
+      - "units/MIDI_Layer/MidiTransport.pas"
       - "tests/test_portmidi_transport.lpr"
       - "tests/test_data_integrity.lpr"
       - "units/untSysExUtils.pas"
@@ -49,7 +49,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
-          package = pathlib.Path('units/MIDI_Layer/PSSMidiTransport.lpk')
+          package = pathlib.Path('units/MIDI_Layer/MidiTransport.lpk')
           root = ET.parse(package).getroot()
           entries = root.findall('.//Files/*/Filename')
           assert entries, 'package contains no units'

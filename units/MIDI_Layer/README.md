@@ -7,7 +7,7 @@ plain Free Pascal programs, and other FPC GUI applications.
 
 ## Package contents
 
-The reusable MIDI layer lives entirely in `units/MIDI_Layer/`. The Lazarus runtime package is `PSSMidiTransport.lpk`. It packages these
+The reusable MIDI layer lives entirely in `units/MIDI_Layer/`. The Lazarus runtime package is `MidiTransport.lpk`. It packages these
 backend-neutral transport responsibilities:
 
 - `untPortMidiDyn`: optional, dynamically loaded PortMidi C API.
@@ -16,7 +16,7 @@ backend-neutral transport responsibilities:
 - `untRtMidiOutput`: RtMidi output transport.
 - `untMidiInputThread`: threaded input, SysEx assembly, and event delivery.
 - `untMidiDeviceEnumerator`: backend-neutral input/output device enumeration.
-- `PSSMidiTransport`: a backend-neutral output facade with a consistent open, send, close, and error API.
+- `MidiTransport`: a backend-neutral output facade with a consistent open, send, close, and error API.
 
 No PortMidi or RtMidi library is statically linked. Install the runtime library
 for the backend you intend to use; the application can check
@@ -85,7 +85,7 @@ transport units.
 
 ## Output example
 
-For most applications, use `TMidiOutputTransport` from `PSSMidiTransport`.
+For most applications, use `TMidiOutputTransport` from `MidiTransport`.
 It presents the same Boolean-returning send API for both backends:
 
 ```pascal
@@ -163,7 +163,7 @@ begin
 end;
 ```
 
-`PSSMidiTransport` is the recommended unified facade. It uses PortMidi for
+`MidiTransport` is the recommended unified facade. It uses PortMidi for
 `mibPortMidi` and the selected RtMidi API for `mibRtMidi`, `mibCoreMidi`,
 `mibAlsa`. `TRtMidiOutput.Create` also accepts an optional API
 identifier (0 = automatic, 1 = CoreMIDI, 2 = ALSA; 3 = JACK is experimental) for lower-level
@@ -171,7 +171,7 @@ use.
 
 ## Build and dependencies
 
-Open `units/MIDI_Layer/PSSMidiTransport.lpk` in Lazarus and add it as a dependency to the
+Open `units/MIDI_Layer/MidiTransport.lpk` in Lazarus and add it as a dependency to the
 application package/project. For command-line FPC builds, add the repository's
 `units/MIDI_Layer` directory to the unit search path, for example:
 
