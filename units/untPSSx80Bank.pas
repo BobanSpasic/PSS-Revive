@@ -105,7 +105,12 @@ begin
   Result := False;
   if not Assigned(aStream) then Exit;
   if (Position < 0) or (Position > aStream.Size) then Exit;
+  if (Position >= aStream.Size) then Exit;
   if (aStream.Size - Position) < (5 * 72) then Exit;
+
+  // The caller may have scanned the stream to locate the bank. Always
+  // restore the requested bank offset before reading its five voices.
+  aStream.Position := Position;
 
   for i := 1 to 5 do TempVoices[i] := nil;
   try
