@@ -324,6 +324,23 @@ object frmMain: TfrmMain
       Caption = 'Settings'
       ClientHeight = 672
       ClientWidth = 678
+      object lbMidiBackend: TLabel
+        Left = 390
+        Height = 14
+        Top = 32
+        Width = 84
+        Caption = 'MIDI Backend:'
+        ParentColor = False
+      end
+      object cbMidiBackend: TComboBox
+        Left = 390
+        Height = 27
+        Top = 56
+        Width = 240
+        ItemHeight = 0
+        OnChange = cbMidiBackendChange
+        TabOrder = 7
+      end
       object lbMidiIn: TLabel
         AnchorSideLeft.Control = cbMidiIn
         AnchorSideBottom.Control = cbMidiIn
