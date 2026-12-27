@@ -104,8 +104,7 @@ var
 begin
   Result := False;
   if not Assigned(aStream) then Exit;
-  if (Position < 0) or (Position > aStream.Size) then Exit;
-  if (Position >= aStream.Size) then Exit;
+  if (Position < 0) or (Position >= aStream.Size) then Exit;
   if (aStream.Size - Position) < (5 * 72) then Exit;
 
   // The caller may have scanned the stream to locate the bank. Always
