@@ -1,0 +1,463 @@
+unit untMidiInputThread;
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, SyncObjs, untPortMidiDyn, untRtMidiAPI;
+
+type
+  TMidiInputBackend = (mibPortMidi, mibRtMidi);
+  TOnMidiInData = procedure(const ADeviceIndex: integer;
+    const AStatus, AData1, AData2: byte) of object;
+  TOnSysExData = procedure(const ADeviceIndex: integer;
+    const AStream: TMemoryStream) of object;
+  TOnMidiInputError = procedure(const AMessage: string) of object;
+
+  TMidiInputReader = class;
+
+  TMidiQueuedEventKind = (qekShort, qekSysEx, qekError);
+  TMidiQueuedEvent = class
+    Kind: TMidiQueuedEventKind;
+    Status, Data1, Data2: Byte;
+    Stream: TMemoryStream;
+    ErrorText: string;
+    destructor Destroy; override;
+  end;
+
+  TMidiInputReader = class(TThread)
+  private
+    FBackend: TMidiInputBackend;
+    FDeviceIndex: Integer;
+    FPortMidiDeviceID: TPmDeviceID;
+    FOnMidiData: TOnMidiInData;
+    FOnSysExData: TOnSysExData;
+    FOnError: TOnMidiInputError;
+    FReady: TEvent;
+    FStarted: Boolean;
+    FOpenOK: Boolean;
+    FErrorText: string;
+    FPortStream: TPortMidiStream;
+    FRtDevice: TRtMidiHandle;
+    FSysExStream: TMemoryStream;
+    FQueueLock: TCriticalSection;
+    FPending: TList;
+    FDispatchQueued: Boolean;
+    procedure QueueShort(AStatus, AData1, AData2: Byte);
+    procedure QueueSysEx(AStream: TMemoryStream);
+    procedure QueueError(const AMessage: string);
+    procedure DispatchPending;
+    procedure ProcessByte(AValue: Byte);
+    procedure ProcessRtMessage(const AData: array of Byte);
+    procedure ProcessPortMidiEvent(const AMessage: TPmMessage);
+    procedure RunPortMidi;
+    procedure RunRtMidi;
+    procedure SetOpenResult(AOK: Boolean; const AError: string);
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(ABackend: TMidiInputBackend; ADeviceIndex: Integer;
+      APortMidiDeviceID: TPmDeviceID; AOnMidiData: TOnMidiInData;
+      AOnSysExData: TOnSysExData; AOnError: TOnMidiInputError);
+    destructor Destroy; override;
+    function StartAndWait: Boolean;
+    procedure StopAndWait;
+    property ErrorText: string read FErrorText;
+  end;
+
+implementation
+
+destructor TMidiQueuedEvent.Destroy;
+begin
+  FreeAndNil(Stream);
+  inherited Destroy;
+end;
+
+constructor TMidiInputReader.Create(ABackend: TMidiInputBackend;
+  ADeviceIndex: Integer; APortMidiDeviceID: TPmDeviceID;
+  AOnMidiData: TOnMidiInData; AOnSysExData: TOnSysExData;
+  AOnError: TOnMidiInputError);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  FBackend := ABackend;
+  FDeviceIndex := ADeviceIndex;
+  FPortMidiDeviceID := APortMidiDeviceID;
+  FOnMidiData := AOnMidiData;
+  FOnSysExData := AOnSysExData;
+  FOnError := AOnError;
+  FReady := TEvent.Create(nil, True, False, '');
+  FQueueLock := TCriticalSection.Create;
+  FPending := TList.Create;
+  FPortStream := nil;
+  FRtDevice := nil;
+  FSysExStream := nil;
+end;
+
+destructor TMidiInputReader.Destroy;
+var
+  I: Integer;
+begin
+  StopAndWait;
+  TThread.RemoveQueuedEvents(Self);
+  FQueueLock.Acquire;
+  try
+    for I := 0 to FPending.Count - 1 do TObject(FPending[I]).Free;
+    FPending.Clear;
+  finally
+    FQueueLock.Release;
+  end;
+  FPending.Free;
+  FQueueLock.Free;
+  FReady.Free;
+  inherited Destroy;
+end;
+
+procedure TMidiInputReader.SetOpenResult(AOK: Boolean; const AError: string);
+begin
+  FOpenOK := AOK;
+  FErrorText := AError;
+  FReady.SetEvent;
+end;
+
+function TMidiInputReader.StartAndWait: Boolean;
+begin
+  if FStarted then Exit(FOpenOK);
+  FStarted := True;
+  Start;
+  if FReady.WaitFor(30000) <> wrSignaled then
+  begin
+    Terminate;
+    WaitFor;
+    FErrorText := 'Timed out while opening MIDI input';
+    Exit(False);
+  end;
+  Result := FOpenOK;
+  if not Result then WaitFor;
+end;
+
+procedure TMidiInputReader.StopAndWait;
+begin
+  if FStarted and (not Finished) then
+  begin
+    Terminate;
+    WaitFor;
+  end;
+end;
+
+procedure TMidiInputReader.QueueShort(AStatus, AData1, AData2: Byte);
+var
+  E: TMidiQueuedEvent;
+  NeedQueue: Boolean;
+begin
+  E := TMidiQueuedEvent.Create;
+  E.Kind := qekShort;
+  E.Status := AStatus;
+  E.Data1 := AData1;
+  E.Data2 := AData2;
+  FQueueLock.Acquire;
+  try
+    FPending.Add(E);
+    NeedQueue := not FDispatchQueued;
+    FDispatchQueued := True;
+  finally
+    FQueueLock.Release;
+  end;
+  if NeedQueue then TThread.Queue(Self, @DispatchPending);
+end;
+
+procedure TMidiInputReader.QueueSysEx(AStream: TMemoryStream);
+var
+  E: TMidiQueuedEvent;
+  NeedQueue: Boolean;
+begin
+  E := TMidiQueuedEvent.Create;
+  E.Kind := qekSysEx;
+  E.Stream := AStream;
+  FQueueLock.Acquire;
+  try
+    FPending.Add(E);
+    NeedQueue := not FDispatchQueued;
+    FDispatchQueued := True;
+  finally
+    FQueueLock.Release;
+  end;
+  if NeedQueue then TThread.Queue(Self, @DispatchPending);
+end;
+
+procedure TMidiInputReader.QueueError(const AMessage: string);
+var
+  E: TMidiQueuedEvent;
+  NeedQueue: Boolean;
+begin
+  E := TMidiQueuedEvent.Create;
+  E.Kind := qekError;
+  E.ErrorText := AMessage;
+  FQueueLock.Acquire;
+  try
+    FPending.Add(E);
+    NeedQueue := not FDispatchQueued;
+    FDispatchQueued := True;
+  finally
+    FQueueLock.Release;
+  end;
+  if NeedQueue then TThread.Queue(Self, @DispatchPending);
+end;
+
+procedure TMidiInputReader.DispatchPending;
+var
+  Local: TList;
+  E: TMidiQueuedEvent;
+  I: Integer;
+begin
+  Local := TList.Create;
+  FQueueLock.Acquire;
+  try
+    Local.Assign(FPending);
+    FPending.Clear;
+    FDispatchQueued := False;
+  finally
+    FQueueLock.Release;
+  end;
+  try
+    for I := 0 to Local.Count - 1 do
+    begin
+      E := TMidiQueuedEvent(Local[I]);
+      case E.Kind of
+        qekShort:
+          if Assigned(FOnMidiData) then
+            FOnMidiData(FDeviceIndex, E.Status, E.Data1, E.Data2);
+        qekSysEx:
+          if Assigned(FOnSysExData) then
+            FOnSysExData(FDeviceIndex, E.Stream);
+        qekError:
+          if Assigned(FOnError) then FOnError(E.ErrorText);
+      end;
+      E.Free;
+    end;
+  finally
+    Local.Free;
+  end;
+end;
+
+procedure TMidiInputReader.ProcessByte(AValue: Byte);
+var
+  S: TMemoryStream;
+begin
+  // MIDI real-time bytes may be interleaved with a SysEx message.
+  if AValue >= $F8 then
+  begin
+    QueueShort(AValue, 0, 0);
+    Exit;
+  end;
+
+  if FSysExStream <> nil then
+  begin
+    if AValue = $F7 then
+    begin
+      FSysExStream.WriteByte(AValue);
+      S := FSysExStream;
+      FSysExStream := nil;
+      QueueSysEx(S);
+    end
+    else if AValue = $F0 then
+    begin
+      FreeAndNil(FSysExStream);
+      FSysExStream := TMemoryStream.Create;
+      FSysExStream.WriteByte(AValue);
+    end
+    else if AValue <= $7F then
+      FSysExStream.WriteByte(AValue);
+    Exit;
+  end;
+
+  if AValue = $F0 then
+  begin
+    FSysExStream := TMemoryStream.Create;
+    FSysExStream.WriteByte(AValue);
+  end
+  else if AValue >= $80 then
+    QueueShort(AValue, 0, 0);
+end;
+
+procedure TMidiInputReader.ProcessPortMidiEvent(const AMessage: TPmMessage);
+var
+  B: array[0..3] of Byte;
+  I: Integer;
+begin
+  B[0] := AMessage and $FF;
+  B[1] := (AMessage shr 8) and $FF;
+  B[2] := (AMessage shr 16) and $FF;
+  B[3] := (AMessage shr 24) and $FF;
+
+  if (FSysExStream = nil) and (B[0] >= $80) and (B[0] <> $F0) then
+  begin
+    if B[0] >= $F8 then
+      QueueShort(B[0], 0, 0)
+    else
+      QueueShort(B[0], B[1], B[2]);
+    Exit;
+  end;
+
+  for I := 0 to 3 do
+  begin
+    if (FSysExStream = nil) and (B[I] = 0) then Break;
+    ProcessByte(B[I]);
+    if (FSysExStream = nil) and (I > 0) and (B[I] = $F7) then Break;
+  end;
+end;
+
+procedure TMidiInputReader.ProcessRtMessage(const AData: array of Byte);
+var
+  I: Integer;
+  S: TMemoryStream;
+begin
+  if Length(AData) = 0 then Exit;
+  if AData[0] = $F0 then
+  begin
+    S := TMemoryStream.Create;
+    for I := 0 to High(AData) do S.WriteByte(AData[I]);
+    if AData[High(AData)] = $F7 then QueueSysEx(S) else S.Free;
+    Exit;
+  end;
+  if AData[0] >= $80 then
+  begin
+    QueueShort(AData[0],
+      IfThen(Length(AData) > 1, AData[1], 0),
+      IfThen(Length(AData) > 2, AData[2], 0));
+  end;
+end;
+
+procedure TMidiInputReader.RunPortMidi;
+var
+  Events: array[0..63] of TPmEvent;
+  N, I: Integer;
+  PollResult: TPmError;
+begin
+  FPortStream := nil;
+  PollResult := Pm_OpenInput(@FPortStream, FPortMidiDeviceID, nil, 1024, nil, nil);
+  if PollResult <> pmNoError then
+  begin
+    SetOpenResult(False, PortMidiErrorText(PollResult));
+    Exit;
+  end;
+  SetOpenResult(True, '');
+  while not Terminated do
+  begin
+    PollResult := Pm_Poll(FPortStream);
+    if PollResult < 0 then
+    begin
+      FErrorText := PortMidiErrorText(PollResult);
+      QueueError(FErrorText);
+      Break;
+    end;
+    if PollResult = pmGotData then
+    begin
+      N := Pm_Read(FPortStream, @Events[0], Length(Events));
+      if N < 0 then
+      begin
+        FErrorText := PortMidiErrorText(N);
+        QueueError(FErrorText);
+        Break;
+      end;
+      for I := 0 to N - 1 do ProcessPortMidiEvent(Events[I].message_);
+    end
+    else
+      Sleep(1);
+  end;
+  if FPortStream <> nil then
+  begin
+    Pm_Close(FPortStream);
+    FPortStream := nil;
+  end;
+end;
+
+procedure TMidiInputReader.RunRtMidi;
+var
+  PortCount: Cardinal;
+  MsgSize: SizeUInt;
+  Buffer: array of Byte;
+  Delta: Double;
+  PortName: string;
+begin
+  FRtDevice := rtmidi_in_create_default();
+  if not RtMidiCheck(FRtDevice, 'Create RtMidi input') then
+  begin
+    SetOpenResult(False, RtMidiErrorText(FRtDevice));
+    Exit;
+  end;
+  PortCount := rtmidi_in_get_port_count(FRtDevice);
+  if not FRtDevice^.Ok then
+  begin
+    SetOpenResult(False, RtMidiErrorText(FRtDevice));
+    Exit;
+  end;
+  if Cardinal(FDeviceIndex) >= PortCount then
+  begin
+    SetOpenResult(False, 'RtMidi input device index is no longer available');
+    Exit;
+  end;
+  PortName := 'PSS-Revive Input';
+  rtmidi_open_port(FRtDevice, FDeviceIndex, PChar(PortName));
+  if not FRtDevice^.Ok then
+  begin
+    SetOpenResult(False, RtMidiErrorText(FRtDevice));
+    Exit;
+  end;
+  rtmidi_in_ignore_types(FRtDevice, False, False, False);
+  SetOpenResult(True, '');
+
+  while not Terminated do
+  begin
+    MsgSize := 0;
+    Delta := rtmidi_in_get_message(FRtDevice, nil, @MsgSize);
+    if not FRtDevice^.Ok then
+    begin
+      FErrorText := RtMidiErrorText(FRtDevice);
+      QueueError(FErrorText);
+      Break;
+    end;
+    if MsgSize = 0 then
+    begin
+      Sleep(1);
+      Continue;
+    end;
+    SetLength(Buffer, MsgSize);
+    MsgSize := Length(Buffer);
+    Delta := rtmidi_in_get_message(FRtDevice, @Buffer[0], @MsgSize);
+    if (Delta < 0) or (not FRtDevice^.Ok) then
+    begin
+      FErrorText := RtMidiErrorText(FRtDevice);
+      QueueError(FErrorText);
+      Break;
+    end;
+    SetLength(Buffer, MsgSize);
+    ProcessRtMessage(Buffer);
+  end;
+
+  if FRtDevice <> nil then
+  begin
+    rtmidi_close_port(FRtDevice);
+    rtmidi_in_free(FRtDevice);
+    FRtDevice := nil;
+  end;
+end;
+
+procedure TMidiInputReader.Execute;
+begin
+  try
+    if FBackend = mibPortMidi then RunPortMidi else RunRtMidi;
+  except
+    on E: Exception do
+    begin
+      FErrorText := E.Message;
+      if not FReady.WaitFor(0) = wrSignaled then SetOpenResult(False, E.Message)
+      else QueueError(E.Message);
+    end;
+  end;
+  FreeAndNil(FSysExStream);
+  if not FStarted then FReady.SetEvent;
+end;
+
+end.
