@@ -37,6 +37,17 @@ begin
     'pss-revive-data-integrity-tests';
 
   try
+    Check(Yamaha7BitChecksumFromSum(0) = 0,
+      'Yamaha checksum for a zero sum is zero');
+    Check(Yamaha7BitChecksumFromSum(1) = 127,
+      'Yamaha checksum complements a sum of one');
+    Check(Yamaha7BitChecksumFromSum(127) = 1,
+      'Yamaha checksum for sum 127 is one');
+    Check(Yamaha7BitChecksumFromSum(128) = 0,
+      'Yamaha checksum wraps sums at 128 to zero');
+    Check(Yamaha7BitChecksumFromSum(129) = 127,
+      'Yamaha checksum wraps sums above 128 correctly');
+
     Check(StrToSysExStream('F0 43 00 7F F7', Stream),
       'spaced hexadecimal SysEx with zero byte parses');
     Check(Stream.Size = 5, 'parsed SysEx has five bytes');
