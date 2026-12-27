@@ -57,18 +57,18 @@ begin
   if not RtMidiAvailable then Exit;
   D := rtmidi_out_create_default();
   try
-    if (D = nil) or (D^.Ptr = nil) or (not D^.Ok) then Exit;
+    if (D = nil) or (D^.Ptr = nil) or (not RtMidiDeviceOK(D)) then Exit;
     N := rtmidi_out_get_port_count(D);
-    if not D^.Ok then Exit;
+    if not RtMidiDeviceOK(D) then Exit;
     if N > 0 then
     for I := 0 to N - 1 do
     begin
       L := 0;
       rtmidi_out_get_port_name(D, I, nil, @L);
-      if (not D^.Ok) or (L <= 0) then Continue;
+      if (not RtMidiDeviceOK(D)) or (L <= 0) then Continue;
       SetLength(Buffer, L + 1);
       rtmidi_out_get_port_name(D, I, @Buffer[0], @L);
-      if not D^.Ok then Continue;
+      if not RtMidiDeviceOK(D) then Continue;
       Name := StrPas(@Buffer[0]);
       FDevices.Add(Name);
     end;
@@ -87,20 +87,20 @@ begin
   if not RtMidiAvailable then Exit;
   if (ADeviceIndex < 0) or (ADeviceIndex >= FDevices.Count) then Exit;
   FDevice := rtmidi_out_create_default();
-  if (FDevice = nil) or (FDevice^.Ptr = nil) or (not FDevice^.Ok) then
+  if (FDevice = nil) or (FDevice^.Ptr = nil) or (not RtMidiDeviceOK(FDevice)) then
   begin
     Result := False;
     Exit;
   end;
   N := rtmidi_out_get_port_count(FDevice);
-  if (not FDevice^.Ok) or (Cardinal(ADeviceIndex) >= N) then
+  if (not RtMidiDeviceOK(FDevice)) or (Cardinal(ADeviceIndex) >= N) then
   begin
     Close;
     Exit;
   end;
   PortName := 'PSS-Revive Output';
   rtmidi_open_port(FDevice, ADeviceIndex, PChar(PortName));
-  Result := FDevice^.Ok;
+  Result := RtMidiDeviceOK(FDevice);
   if Result then
     FOpenIndex := ADeviceIndex
   else
@@ -144,7 +144,7 @@ begin
   else
     N := 3;
   Result := rtmidi_out_send_message(FDevice, @Data[0], N) = 0;
-  if not FDevice^.Ok then Result := False;
+  if not RtMidiDeviceOK(FDevice) then Result := False;
 end;
 
 function TRtMidiOutput.SendSysEx(AStream: TMemoryStream): Boolean;
@@ -165,14 +165,14 @@ begin
     Inc(Offset);
     if rtmidi_out_send_message(FDevice, @Data[Start], Offset - Start) <> 0 then
       Exit;
-    if not FDevice^.Ok then Exit;
+    if not RtMidiDeviceOK(FDevice) then Exit;
   end;
   Result := True;
 end;
 
 function TRtMidiOutput.ErrorText: string;
 begin
-  if (FDevice <> nil) and (not FDevice^.Ok) then
+  if (FDevice <> nil) and (not RtMidiDeviceOK(FDevice)) then
     Result := RtMidiErrorText(FDevice)
   else
     Result := FLastError;
