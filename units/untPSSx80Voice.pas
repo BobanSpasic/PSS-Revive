@@ -23,7 +23,7 @@ unit untPSSx80Voice;
 interface
 
 uses
-  Classes, HlpHashFactory, SysUtils, untParConst;
+  Classes, HlpHashFactory, SysUtils, untParConst, untSysExUtils;
 
 type
   TPSSx80_VMEM_Dump = array [0..32] of byte;
@@ -478,7 +478,7 @@ begin
   checksum := 0;
   try
     checksum := GetChecksumPart;
-    Result := ((not (checksum and 255)) and 127) + 1;
+    Result := Yamaha7BitChecksumFromSum(checksum);
   except
     on e: Exception do Result := 0;
   end;
