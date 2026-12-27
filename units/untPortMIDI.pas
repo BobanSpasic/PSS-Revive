@@ -268,7 +268,7 @@ begin
       Inc(Offset);
     Inc(Offset); // include F7
     Result := Pm_WriteSysEx(FOutStream[aDeviceIndex], 0,
-      PChar(Data + MessageStart));
+      PChar(@Data[MessageStart]));
     if Result <> pmNoError then
       Exit;
   end;
