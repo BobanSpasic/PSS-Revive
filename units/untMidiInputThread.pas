@@ -5,7 +5,7 @@ unit untMidiInputThread;
 interface
 
 uses
-  Classes, SysUtils, SyncObjs, untPortMidiDyn, untRtMidiAPI;
+  Classes, SysUtils, untPortMidiDyn, untRtMidiAPI;
 
 type
   TMidiInputBackend = (mibPortMidi, mibRtMidi);
@@ -34,7 +34,8 @@ type
     FOnMidiData: TOnMidiInData;
     FOnSysExData: TOnSysExData;
     FOnError: TOnMidiInputError;
-    FReady: TEvent;
+    FReady: PRTLEvent;
+    FReadySignaled: Boolean;
     FStarted: Boolean;
     FOpenOK: Boolean;
     FErrorText: string;
@@ -42,7 +43,7 @@ type
     FRtDevice: TRtMidiHandle;
     FRtOpened: Boolean;
     FSysExStream: TMemoryStream;
-    FQueueLock: TCriticalSection;
+    FQueueLock: TRTLCriticalSection;
     FPending: TList;
     FDispatchQueued: Boolean;
     procedure QueueShort(AStatus, AData1, AData2: Byte);
@@ -88,8 +89,9 @@ begin
   FOnMidiData := AOnMidiData;
   FOnSysExData := AOnSysExData;
   FOnError := AOnError;
-  FReady := TEvent.Create(nil, True, False, '');
-  FQueueLock := TCriticalSection.Create;
+  FReady := RTLEventCreate;
+  FReadySignaled := False;
+  InitCriticalSection(FQueueLock);
   FPending := TList.Create;
   FPortStream := nil;
   FRtDevice := nil;
@@ -111,8 +113,8 @@ begin
     LeaveCriticalSection(FQueueLock);
   end;
   FPending.Free;
-  FQueueLock.Free;
-  FReady.Free;
+  DoneCriticalSection(FQueueLock);
+  RTLEventDestroy(FReady);
   inherited Destroy;
 end;
 
@@ -120,7 +122,8 @@ procedure TMidiInputReader.SetOpenResult(AOK: Boolean; const AError: string);
 begin
   FOpenOK := AOK;
   FErrorText := AError;
-  FReady.SetEvent;
+  FReadySignaled := True;
+  RTLEventSetEvent(FReady);
 end;
 
 function TMidiInputReader.StartAndWait: Boolean;
@@ -128,7 +131,8 @@ begin
   if FStarted then Exit(FOpenOK);
   FStarted := True;
   Start;
-  if FReady.WaitFor(30000) <> wrSignaled then
+  RTLEventWaitFor(FReady, 30000);
+  if not FReadySignaled then
   begin
     Terminate;
     WaitFor;
@@ -158,13 +162,13 @@ begin
   E.Status := AStatus;
   E.Data1 := AData1;
   E.Data2 := AData2;
-  FQueueLock.Acquire;
+  EnterCriticalSection(FQueueLock);
   try
     FPending.Add(E);
     NeedQueue := not FDispatchQueued;
     FDispatchQueued := True;
   finally
-    FQueueLock.Release;
+    LeaveCriticalSection(FQueueLock);
   end;
   if NeedQueue then TThread.Queue(Self, @DispatchPending);
 end;
@@ -469,7 +473,7 @@ begin
     on E: Exception do
     begin
       FErrorText := E.Message;
-      if FReady.WaitFor(0) <> wrSignaled then SetOpenResult(False, E.Message)
+      if not FReadySignaled then SetOpenResult(False, E.Message)
       else QueueError(E.Message);
     end;
   end;
