@@ -344,3 +344,31 @@ JACK scope adjustment:
 - RtMidi 6.0.0 CI exposed a crash when explicitly constructing the JACK API without a running JACK server. The application now deliberately hides `mibJack` and excludes JACK-only builds from automatic-backend availability until its lifecycle is tested with a running daemon and no-server failure cases.
 - The internal API mapping is retained for future work. This is tracked as B-13; do not advertise JACK as supported yet.
 - The generic RtMidi error helper was also hardened to avoid dereferencing C error-message pointers after failed API calls.
+
+
+## 2026-12-27 — Reusable MIDI layer directory reorganization
+
+Completed on `midi-transport-rtmidi-evaluation`:
+
+- Created `units/MIDI_Layer/` and moved the reusable MIDI backend/transport units there:
+  - `PSSMidiTransport.pas`
+  - `untMidiDeviceEnumerator.pas`
+  - `untMidiInputThread.pas`
+  - `untPortMIDI.pas`
+  - `untPortMidiDyn.pas`
+  - `untRtMidiAPI.pas`
+  - `untRtMidiOutput.pas`
+  - `untLinuxMIDI.pas` (legacy compatibility unit; retained but not part of the reusable runtime package because it depends on the statically linked legacy PortMidi Pascal unit).
+- Moved `PSSMidiTransport.lpk` and the reusable integration guide into `units/MIDI_Layer/`.
+- Added `untMidiDeviceEnumerator` to the Lazarus runtime package, so other MIDI applications can use the shared device enumeration API.
+- Updated the PSS-Revive Lazarus project unit paths and search paths.
+- Updated the standalone MIDI monitor Lazarus project search path.
+- Updated CI package-manifest validation and all FPC test compile search paths.
+- Updated root documentation links. Left a small migration pointer at the former `midi/README.md` location.
+- No changes were made to the MIDI unit interfaces as part of this relocation.
+
+Verification still required:
+
+- GitHub Actions must compile the moved units and validate the relocated Lazarus package.
+- Open/build the PSS-Revive and MIDI monitor Lazarus projects to verify IDE path resolution.
+- Check any downstream applications using the former `units` or `midi` paths; they must add `units/MIDI_Layer` to their search path and open the new package location.
