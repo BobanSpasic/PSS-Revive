@@ -17,7 +17,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ComCtrls, ExtCtrls,
   Grids, Spin, atshapeline, ECEditBtns, ECLink, ECSlider, ECSpinCtrls, Types,
-  LCLIntf, LazFileUtils, LCLType, MaskEdit, Buttons, AdvLed, LazUTF8,
+  LCLIntf, LazFileUtils, LCLType, MaskEdit, Buttons, AdvLed, LazUTF8, Dynlibs,
   TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport,
   MidiBackendPortMidiAPI, MidiBackend, MidiInputFrontend, MidiDeviceFrontend, MidiOutputFrontend
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untPSSx80Utils,
@@ -272,6 +272,7 @@ type
     FGraphRefreshPending: Boolean;
     FBenchmarkButton: TToolButton;
     procedure PaintBenchmarkClick(Sender: TObject);
+    procedure DisableDatabaseFeatures(const AReason: string);
     procedure BeginEditorUpdate;
     procedure EndEditorUpdate;
     procedure RequestGraphRefresh;
@@ -323,7 +324,43 @@ implementation
 //uses JWAwindows;
 {$ENDIF}
 
+function SQLiteLibraryAvailable: Boolean;
+var
+  LibraryHandle: TLibHandle;
+  LibraryName: string;
+begin
+  {$IFDEF WINDOWS}
+  LibraryName := 'sqlite3.dll';
+  {$ELSE}
+    {$IFDEF DARWIN}
+    LibraryName := 'libsqlite3.dylib';
+    {$ELSE}
+    LibraryName := 'libsqlite3.so';
+    {$ENDIF}
+  {$ENDIF}
+  LibraryHandle := Dynlibs.LoadLibrary(LibraryName);
+  Result := LibraryHandle <> Dynlibs.NilHandle;
+  if Result then
+    Dynlibs.UnloadLibrary(LibraryHandle);
+end;
+
 { TfrmMain }
+
+procedure TfrmMain.DisableDatabaseFeatures(const AReason: string);
+begin
+  // Hide the database page and disable every entry point that can access it.
+  tsDatabase.TabVisible := False;
+  tbDatabase.Enabled := False;
+  tbStoreToDB.Enabled := False;
+  btDeleteVoiceDB.Enabled := False;
+  cbAutoPreview.Enabled := False;
+  tbSearch.Enabled := False;
+  sgDB.Enabled := False;
+  tbbtRefresh.Enabled := False;
+  tbbtCommit.Enabled := False;
+  tbbtDelVoice.Enabled := False;
+  ShowMessage('Database features have been disabled.' + LineEnding + AReason);
+end;
 
 procedure TfrmMain.tbSearchKeyUp(Sender: TObject; var Key: word; Shift: TShiftState);
 begin
@@ -336,6 +373,7 @@ var
   voiceStream: TMemoryStream;
   i: integer;
 begin
+  if not Assigned(SQLProxy) then Exit;
   for i := 1 to 5 do
   begin
     try
@@ -778,6 +816,7 @@ end;
 
 procedure TfrmMain.btDeleteVoiceDBClick(Sender: TObject);
 begin
+  if not Assigned(SQLProxy) then Exit;
   if MessageDlg('Confirm deletion of Voices database',
     'This operation is not reversible.' + #13#10 + 'Are you sure?',
     mtWarning, mbYesNo, 0) = mrYes then
@@ -1111,6 +1150,7 @@ begin
 
   if Source = sgDB then
   begin
+    if not Assigned(SQLProxy) then Exit;
     dmp := TMemoryStream.Create;
     SQLProxy.GetVoice(sgDB.Cells[1, dragItem], dmp);
     FTmpVoice.Load_VMEM_FromStream(dmp, 0);
@@ -1161,7 +1201,7 @@ begin
   FEditVoice.Free;
   FTmpBank.Free;
   FBank.Free;
-  SQLProxy.Free;
+  FreeAndNil(SQLProxy);
   compList.Free;
 end;
 
@@ -1259,13 +1299,28 @@ begin
   FLoadingMidiSettings := False;
   FLastMidiError := '';
 
-  //DB Stuff
+  // Database support is optional. Probe the SQLite runtime before creating
+  // SQLDB objects so a missing sqlite3 runtime never prevents the editor
+  // itself from starting.
   DBName := HomeDir + 'PSSSysExDB.sqlite';
-  SQLProxy := TSQLProxy.Create;
-  SQLProxy.DbFileName := DBName;
-  SQLProxy.Connect;
-
-  SQLProxy.CreateTables;
+  SQLProxy := nil;
+  if SQLiteLibraryAvailable then
+  begin
+    try
+      SQLProxy := TSQLProxy.Create;
+      SQLProxy.DbFileName := DBName;
+      SQLProxy.Connect;
+      SQLProxy.CreateTables;
+    except
+      on E: Exception do
+      begin
+        FreeAndNil(SQLProxy);
+        DisableDatabaseFeatures('SQLite could not be initialized: ' + E.Message);
+      end;
+    end;
+  end
+  else
+    DisableDatabaseFeatures('SQLite runtime library was not found.');
 
   sgDB.RowCount := 1;
 
@@ -1777,6 +1832,7 @@ var
   dmp: TMemoryStream;
   voiceStream: TMemoryStream;
 begin
+  if not Assigned(SQLProxy) then Exit;
   Row := sgDB.Row;
   if (cbAutoPreview.Checked) and (Row > 0) then
   begin
@@ -1841,6 +1897,7 @@ var
   nr: integer;
   FName, FId: string;
 begin
+  if not Assigned(SQLProxy) then Exit;
   for i := 0 to compList.Count - 1 do
   begin
     nr := StrToInt(compList[i]);
@@ -1855,6 +1912,7 @@ procedure TfrmMain.tbbtDelVoiceClick(Sender: TObject);
 var
   FID, FName: string;
 begin
+  if not Assigned(SQLProxy) then Exit;
   if sgDB.Row > 0 then
   begin
     FID := sgDB.Cells[1, sgDB.Row];
@@ -1873,6 +1931,7 @@ procedure TfrmMain.tbbtRefreshClick(Sender: TObject);
 var
   vc: integer;
 begin
+  if not Assigned(SQLProxy) then Exit;
   if trim(tbSearch.Text) = '' then
     SQLProxy.GUIGridRefresh(sgDB)
   else
