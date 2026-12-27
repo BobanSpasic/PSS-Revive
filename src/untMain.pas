@@ -509,9 +509,12 @@ var
     ASeries.AddXY(X, AOffset + EnvelopeMaximum -
       EnsureRange(ADecay1Level, 0, EnvelopeMaximum));
 
-    // D2R is the second decay toward zero; RR/SRR are alternate release traces.
+    // D2R moves from the D1L level to the sustain-release level.
+    // RR and SRR then release from that level to zero. Keeping this
+    // intermediate level above zero makes both release-rate traces visible.
     X := X + StageWidth[2];
-    ASeries.AddXY(X, AOffset);
+    ASeries.AddXY(X, AOffset +
+      EnsureRange(12 - ADecay1Level, 0, EnvelopeMaximum));
     X := X + StageWidth[3];
     ASeries.AddXY(X, AOffset);
   end;
