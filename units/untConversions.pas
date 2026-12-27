@@ -17,7 +17,7 @@ unit untConversions;
 interface
 
 uses
-  Classes, SysUtils, LazFileUtils, untPSSx80Voice, untUtils;
+  Classes, SysUtils, LazFileUtils, untPSSx80Voice, untUtils, untSysExUtils;
 
 function Ved2Syx(aFileName: string): string;
 function BW2Syx(aFileName: string): string;
@@ -126,8 +126,9 @@ begin
       //checksumm
       checksum := 0;
       for j := 0 to 32 do
-        checksum := checksum + vmemData[j];
-      checksum := ((not (checksum and 255)) and 127) + 1;
+        checksum := checksum + ((vmemData[j] shr 4) and 15) +
+          (vmemData[j] and 15);
+      checksum := Yamaha7BitChecksumFromSum(checksum);
       voiceDump := TMemoryStream.Create;
       voiceDump.WriteByte($F0);
       voiceDump.WriteByte($43);
