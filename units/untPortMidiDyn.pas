@@ -146,12 +146,12 @@ end;
 
 function PortMidiAvailable: Boolean;
 begin
-  Result := PortMidiHandle <> dynlibs.NilHandle;
+  Result := PortMidiInitialized;
 end;
 
 function InitializePortMidi: TPmError;
 begin
-  if not PortMidiAvailable then Exit(pmHostError);
+  if PortMidiHandle = dynlibs.NilHandle then Exit(pmHostError);
   if PortMidiInitialized then Exit(pmNoError);
   Result := Pm_Initialize();
   PortMidiInitialized := Result = pmNoError;
