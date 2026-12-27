@@ -1,0 +1,22 @@
+# PSS MIDI Monitor (Lazarus GUI)
+
+A standalone two-pane MIDI monitor and sender.
+
+- Left pane: editable hexadecimal MIDI sequence and SEND button.
+- Right pane: timestamped incoming short MIDI messages and complete SysEx.
+- Backend and input/output ports are discovered at runtime; unavailable
+  optional backends are not offered.
+- On Windows, PortMidi is presented as the Windows Multimedia backend because
+  PortMidi uses the Windows Multimedia MIDI host interface there. RtMidi is
+  offered separately when its runtime DLL is available.
+- Place `portmidi.dll` and/or `rtmidi.dll` next to the application executable
+  on Windows. The transport dynamically loads these optional libraries.
+- On Linux, macOS and BSD, PortMidi/RtMidi are offered only when their runtime
+  libraries and supported host APIs are present.
+
+Open `midi_monitor.lpr` in Lazarus. The application uses the repository MIDI
+units and the LCL; no form resource file is required.
+
+Hex input accepts whitespace, commas or semicolons between bytes, with or
+without a `0x` prefix. It supports complete SysEx frames and concatenated
+short MIDI messages. The output port is opened for each SEND operation.
