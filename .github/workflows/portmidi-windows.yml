@@ -134,13 +134,13 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y fp-compiler fp-units-fcl cmake build-essential libasound2-dev
+          sudo apt-get install -y fp-compiler fp-units-fcl cmake build-essential libasound2-dev libportmidi-dev
 
       - name: Install Free Pascal and build dependencies (macOS)
         if: runner.os == 'macOS'
         run: |
           brew update
-          brew install fpc cmake
+          brew install fpc cmake portmidi
 
       - name: Build RtMidi with the platform-native API
         run: |
