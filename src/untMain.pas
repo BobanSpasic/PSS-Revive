@@ -608,10 +608,10 @@ begin
   begin
     D := rtmidi_in_create_default();
     try
-      if (D <> nil) and (D^.Ptr <> nil) and D^.Ok then
+      if (D <> nil) and (D^.Ptr <> nil) and RtMidiDeviceOK(D) then
       begin
         N := rtmidi_in_get_port_count(D);
-        if D^.Ok and (N > 0) then
+        if RtMidiDeviceOK(D) and (N > 0) then
           for I := 0 to N - 1 do
             try
               cbMidiIn.Items.Add(RtMidiPortName(D, I));
