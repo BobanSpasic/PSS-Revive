@@ -5,7 +5,7 @@ unit midi_monitor_main;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls,
+  Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs,
   untPortMidiDyn, untPortMIDI, untRtMidiAPI, untMidiInputThread,
   PSSMidiTransport;
 
