@@ -21,6 +21,8 @@ The reusable MIDI layer lives entirely in `units/MIDI_Layer/`. The Lazarus runti
 
 The three frontend units (`MidiInputFrontend`, `MidiOutputFrontend`, and `MidiDeviceFrontend`) are peers. `MidiBackend` contains shared backend selection, while the `MidiBackend*` units contain vendor-specific bindings and implementations. The old `untLinuxMIDI.pas` remains as a legacy static-PortMidi compatibility unit and is deliberately excluded from the reusable package.
 
+The three frontend units (`MidiInputFrontend`, `MidiOutputFrontend`, and `MidiDeviceFrontend`) are peers. Application code should enumerate devices through `TMidiDeviceEnumerator` in `MidiDeviceFrontend`; it should not call vendor API enumeration functions directly. `untLinuxMIDI.pas` has been renamed to `MidiBackendPortMidiLegacy.pas`; it is an older static-PortMidi compatibility unit and is intentionally excluded from the reusable package.
+
 No PortMidi or RtMidi library is statically linked. Install the runtime library
 for the backend you intend to use; the application can check
 `PortMidiAvailable`, `RtMidiAvailable`, or `RtMidiApiAvailable` at runtime. The explicit supported RtMidi API choices are CoreMIDI and ALSA Sequencer; the automatic RtMidi option asks RtMidi to select its preferred supported compiled API. JACK remains experimental and is not currently exposed in the UI.

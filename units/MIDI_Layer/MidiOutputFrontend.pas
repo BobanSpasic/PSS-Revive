@@ -5,7 +5,8 @@ unit MidiOutputFrontend;
 interface
 
 uses
-  Classes, SysUtils, MidiBackend, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackendRtMidi;
+  Classes, SysUtils, MidiBackend, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackendRtMidi,
+  MidiDeviceFrontend;
 
 type
   TMidiOutputFrontendBackend = TMidiInputBackend;
@@ -56,31 +57,21 @@ end;
 
 procedure TMidiOutputTransport.Refresh;
 var
-  I: Integer;
+  Enumerator: TMidiDeviceEnumerator;
 begin
   Close;
   FDevices.Clear;
   if FBackend = mibPortMidi then
-  begin
-    if not PortMidiAvailable then
-    begin
-      FLastError := 'PortMidi runtime is unavailable';
-      Exit;
-    end;
-    MidiOutput.Refresh;
-    FDevices.Assign(MidiOutput.Devices);
-  end
-  else
-  begin
-    if not MidiBackendAvailable(FBackend) then
-    begin
-      FLastError := 'Selected RtMidi API is not available in this runtime';
-      Exit;
-    end;
+    MidiOutput.Refresh
+  else if FRtOutput <> nil then
     FRtOutput.Refresh;
-    FDevices.Assign(FRtOutput.Devices);
+  Enumerator := TMidiDeviceEnumerator.Create(FBackend);
+  try
+    FDevices.Assign(Enumerator.Outputs);
+    FLastError := Enumerator.LastError;
+  finally
+    Enumerator.Free;
   end;
-  FLastError := '';
 end;
 
 function TMidiOutputTransport.Open(ADeviceIndex: Integer): Boolean;

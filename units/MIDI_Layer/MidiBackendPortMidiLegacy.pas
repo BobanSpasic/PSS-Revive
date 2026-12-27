@@ -10,7 +10,7 @@
  bring the portmidi.pp API to be the same as for midi.pas for Windows (less IFDEFs in untMain)
 }
 
-unit untLinuxMIDI;
+unit MidiBackendPortMidiLegacy;
 
 interface
 

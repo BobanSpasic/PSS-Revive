@@ -358,7 +358,7 @@ Completed on `midi-transport-rtmidi-evaluation`:
   - `MidiBackendPortMidiAPI.pas`
   - `MidiBackendRtMidiAPI.pas`
   - `MidiBackendRtMidi.pas`
-  - `untLinuxMIDI.pas` (legacy compatibility unit; retained but not part of the reusable runtime package because it depends on the statically linked legacy PortMidi Pascal unit).
+  - `MidiBackendPortMidiLegacy.pas` (legacy compatibility unit; retained but not part of the reusable runtime package because it depends on the statically linked PortMidi Pascal unit).
 - Moved `MidiLayer.lpk` and the reusable integration guide into `units/MIDI_Layer/`.
 - Added `MidiDeviceFrontend` to the Lazarus runtime package, so other MIDI applications can use the shared device enumeration API.
 - Updated the PSS-Revive Lazarus project unit paths and search paths.
@@ -391,3 +391,11 @@ Verification still required:
 - Updated the editor, tests, and monitor. Both MIDI monitor implementations now enumerate input and output ports through `MidiDeviceFrontend`, not direct RtMidi/PortMidi API calls.
 - `untLinuxMIDI.pas` remains a legacy static-PortMidi compatibility unit and is not included in the reusable package.
 - Verification: source refactor and reference updates committed. CI and Lazarus IDE compilation still required.
+
+
+### Follow-up corrections to the MIDI frontend refactor
+
+- The input worker's backend enum and backend capability functions now live only in `MidiBackend.pas`; the duplicate declaration was removed from `MidiInputFrontend.pas`.
+- `MidiDeviceFrontend` and `MidiOutputFrontend` depend directly on `MidiBackend`, not on the input frontend.
+- `MidiOutputFrontend.Refresh` now obtains its public output device list from `TMidiDeviceEnumerator`, keeping enumeration at the common frontend layer while preserving backend-specific open/send implementations.
+- Renamed the excluded static PortMidi compatibility unit to `MidiBackendPortMidiLegacy.pas`.
