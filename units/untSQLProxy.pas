@@ -156,25 +156,24 @@ end;
 
 procedure TSQLProxy.GetVoice(aID: string; var msData: TMemoryStream);
 begin
-  if SQLite3Con.Connected then
-  begin
-    SQLQuery.Close;
-    SQLQuery.SQL.Text :=
-      'SELECT * FROM VOICES WHERE ID = :AID';
-    SQLQuery.Params.ParamByName('AID').AsString := aID;
-    SQLTrans.StartTransaction;
+  if not SQLite3Con.Connected then Exit;
+  if not Assigned(msData) then
+    raise EArgumentNilException.Create('Voice data stream is not assigned');
+
+  SQLQuery.Close;
+  SQLQuery.SQL.Text := 'SELECT DATA FROM VOICES WHERE ID = :AID';
+  SQLQuery.Params.ParamByName('AID').AsString := aID;
+  SQLTrans.StartTransaction;
+  try
     SQLQuery.Open;
-    while not SQLQuery.EOF do
-    begin
-      if SQLQuery.FieldCount > 0 then
-      begin
-        TBlobField(SQLQuery.FieldByName('DATA')).SaveToStream(msData);
-        Break;
-      end;
-      SQLQuery.Next;
-    end;
+    if not SQLQuery.EOF and not SQLQuery.FieldByName('DATA').IsNull then
+      TBlobField(SQLQuery.FieldByName('DATA')).SaveToStream(msData);
     SQLQuery.Close;
     SQLTrans.Commit;
+  except
+    SQLQuery.Close;
+    if SQLTrans.Active then SQLTrans.Rollback;
+    raise;
   end;
 end;
 
@@ -284,42 +283,55 @@ var
   aExists: boolean;
   msData: TMemoryStream;
 begin
-  if SQLite3Con.Connected then
+  if not SQLite3Con.Connected then
   begin
-    msData := TMemoryStream.Create;
+    ShowMessage('No database file assigned');
+    Exit;
+  end;
+
+  msData := TMemoryStream.Create;
+  try
     aExists := False;
     SQLQuery.Close;
-    SQLQuery.SQL.Text :=
-      'SELECT * FROM VOICES WHERE ID = :AID';
+    SQLQuery.SQL.Text := 'SELECT DATA FROM VOICES WHERE ID = :AID';
     SQLQuery.Params.ParamByName('AID').AsString := aID;
     SQLTrans.StartTransaction;
-    SQLQuery.Open;
-    while not SQLQuery.EOF do
-    begin
-      if SQLQuery.FieldCount > 0 then
+    try
+      SQLQuery.Open;
+      if not SQLQuery.EOF then
       begin
-        TBlobField(SQLQuery.FieldByName('DATA')).SaveToStream(msData);
+        if not SQLQuery.FieldByName('DATA').IsNull then
+          TBlobField(SQLQuery.FieldByName('DATA')).SaveToStream(msData);
         aExists := True;
-        Break;
       end;
-      SQLQuery.Next;
+      SQLQuery.Close;
+      SQLTrans.Commit;
+    except
+      SQLQuery.Close;
+      if SQLTrans.Active then SQLTrans.Rollback;
+      raise;
     end;
-    SQLQuery.Close;
-    SQLTrans.Commit;
+
     if aExists then
     begin
+      msData.Position := 0;
       SQLQuery.SQL.Text :=
-        'INSERT OR REPLACE INTO VOICES (ID, NAME, DATA) VALUES (:AID, :AName, :AData);';
+        'INSERT OR REPLACE INTO VOICES (ID, NAME, DATA) VALUES (:AID, :AName, :AData)';
       SQLQuery.Params.ParamByName('AID').AsString := aID;
       SQLQuery.Params.ParamByName('AName').AsString := aName;
       SQLQuery.Params.ParamByName('AData').LoadFromStream(msData, ftBlob);
-      SQLQuery.ExecSQL;
-      SQLTrans.Commit;
+      SQLTrans.StartTransaction;
+      try
+        SQLQuery.ExecSQL;
+        SQLTrans.Commit;
+      except
+        if SQLTrans.Active then SQLTrans.Rollback;
+        raise;
+      end;
     end;
+  finally
     msData.Free;
-  end
-  else
-    ShowMessage('No database file assigned');
+  end;
 end;
 
 procedure TSQLProxy.Vacuum;
