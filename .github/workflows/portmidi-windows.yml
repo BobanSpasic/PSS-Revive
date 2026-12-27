@@ -139,7 +139,6 @@ jobs:
       - name: Install Free Pascal and build dependencies (macOS)
         if: runner.os == 'macOS'
         run: |
-          brew update
           brew install fpc cmake portmidi
 
       - name: Build RtMidi with the platform-native API
