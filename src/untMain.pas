@@ -500,7 +500,6 @@ var
   Log: TStringList;
   SliderControls: array of TECSlider;
   SavedPositions: array of Integer;
-  PreviousLoadingBank: Boolean;
   SampleTimes: array[1..SampleCount] of QWord;
   MedianTime, P95Time: QWord;
   P95Index: Integer;
@@ -1225,7 +1224,11 @@ begin
   FBenchmarkButton := TToolButton.Create(Self);
   FBenchmarkButton.Parent := tbBank;
   FBenchmarkButton.Style := tbsButton;
+  FBenchmarkButton.Width := 90;
   FBenchmarkButton.Caption := 'Paint test';
+  tbBank.ShowCaptions := True;
+  tbbtSaveBank.Caption := 'Save bank';
+  tbStoreToDB.Caption := 'Add to DB';
   FBenchmarkButton.Hint := 'Run GUI repaint benchmark and save a diagnostic log';
   FBenchmarkButton.ShowHint := True;
   FBenchmarkButton.OnClick := @PaintBenchmarkClick;
