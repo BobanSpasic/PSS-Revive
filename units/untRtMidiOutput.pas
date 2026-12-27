@@ -13,6 +13,7 @@ type
     FDevice: TRtMidiHandle;
     FDevices: TStringList;
     FOpenIndex: Integer;
+    FLastError: string;
   public
     constructor Create;
     destructor Destroy; override;
@@ -32,6 +33,7 @@ begin
   inherited Create;
   FDevices := TStringList.Create;
   FOpenIndex := -1;
+  FLastError := '';
   Refresh;
 end;
 
@@ -98,7 +100,13 @@ begin
   PortName := 'PSS-Revive Output';
   rtmidi_open_port(FDevice, ADeviceIndex, PChar(PortName));
   Result := FDevice^.Ok;
-  if Result then FOpenIndex := ADeviceIndex else Close;
+  if Result then
+    FOpenIndex := ADeviceIndex
+  else
+  begin
+    FLastError := RtMidiErrorText(FDevice);
+    Close;
+  end;
 end;
 
 procedure TRtMidiOutput.Close;
@@ -163,7 +171,11 @@ end;
 
 function TRtMidiOutput.ErrorText: string;
 begin
-  Result := RtMidiErrorText(FDevice);
+  if (FDevice <> nil) and (not FDevice^.Ok) then
+    Result := RtMidiErrorText(FDevice)
+  else
+    Result := FLastError;
+  if Result = '' then Result := 'Unknown RtMidi error';
 end;
 
 end.
