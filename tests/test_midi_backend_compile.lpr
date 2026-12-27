@@ -71,6 +71,34 @@ begin
     Reader.Free;
   end;
 
+  if MidiBackendAvailable(mibJack) then
+  begin
+    WriteLn(StdErr, 'Experimental JACK API must not be advertised yet.');
+    Halt(7);
+  end;
+
+  UnifiedOutput := TMidiOutputTransport.Create(mibJack);
+  try
+    if UnifiedOutput.ErrorText = '' then
+    begin
+      WriteLn(StdErr, 'Experimental JACK output should report unavailable.');
+      Halt(8);
+    end;
+  finally
+    UnifiedOutput.Free;
+  end;
+
+  Reader := TMidiInputReader.Create(mibJack, -1, -1, nil, nil, nil);
+  try
+    if Reader.StartAndWait then
+    begin
+      WriteLn(StdErr, 'Experimental JACK input should not start.');
+      Halt(9);
+    end;
+  finally
+    Reader.Free;
+  end;
+
   for Backend := mibCoreMidi to mibJack do
     if MidiBackendAvailable(Backend) then
     begin
