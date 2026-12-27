@@ -35,15 +35,15 @@ Priority: Critical / High. Address these before release packaging.
 | ID | Priority | Status | Task |
 |---|---|---|---|
 | A-01 | Critical | Needs verification | Fix hexadecimal SysEx parsing in `untSysExUtils.pas`. The digit table appears to omit zero; invalid input handling also appears able to return success or continue after an error. Replace or consolidate with a tested parser. |
-| A-02 | Critical | Needs verification | Audit `TPSSx80VoiceContainer.GetChecksum`: review indicates the result may be 128, although SysEx data bytes must be 7-bit. Confirm the checksum convention against Yamaha/PSS documentation and known-good files, then mask/correct if required. |
+| A-02 | Critical | Needs verification | Corrected checksum calculation to the Yamaha 7-bit rule: payload sum plus checksum is zero modulo 128; a sum divisible by 128 produces checksum 0, not 128. The BW importer also now sums the transmitted nibble bytes rather than raw packed VMEM bytes. Added boundary tests; compilation and hardware/file-fixture verification remain pending. |
 | A-03 | High | Needs verification | Fix `SameArrays` in `untUtils.pas`: compare array lengths and every element, including the final element. Add empty, unequal-length, first/middle/final mismatch tests. |
 | A-04 | High | Needs verification | Fix random detune sign generation in `untMain.pas`: `trunc(Random)` always yields zero. Use a correct two-state random choice and test both signs. |
 | A-05 | High | Needs verification | Audit `Ved2Syx` and `SysExVoiceToStream` bank numbering. Review suggests passing 0 and subtracting 1 may encode bank 7 unexpectedly. Confirm intended 0-based/1-based conventions and add a fixture test. |
 | A-06 | High | Needs verification | Inspect the received-voice GUI refresh condition. Review suggests an editor refresh may be gated on receiving voice 5. Confirm intended behavior for all voice slots and fix if necessary. |
 | A-07 | High | Needs verification | Harden `Load_VMEM_FromStream` bounds checks. Validate remaining bytes before every read and reject truncated or oversized input cleanly. |
-| A-08 | High | Open | Make bank loading transactional at the application level: validate the complete input before modifying live bank state; report errors instead of silently suppressing exceptions; avoid partial updates. |
-| A-09 | High | Open | Validate SysEx framing, payload length, 7-bit data constraints, and checksum before accepting voice/bank data. Preserve unknown/reserved VMEM bits when valid. |
-| A-10 | Medium | Open | Add bounds validation to all public bank accessors and voice-index operations. |
+| A-08 | High | Needs verification | Make bank loading transactional at the application level: validate the complete input before modifying live bank state; report errors instead of silently suppressing exceptions; avoid partial updates. |
+| A-09 | High | Needs verification | Validate SysEx framing, payload length, 7-bit data constraints, and checksum before accepting voice/bank data. Preserve unknown/reserved VMEM bits when valid. |
+| A-10 | Medium | Needs verification | Add bounds validation to all public bank accessors and voice-index operations. |
 
 # B. MIDI transport and monitor reliability
 
@@ -63,10 +63,10 @@ Priority: Critical / High. Address these before release packaging.
 
 | ID | Priority | Status | Task |
 |---|---|---|---|
-| C-01 | High | Open | Parameterize the SQL in `GUIGridRefreshFiltered`; current filter text is concatenated into a LIKE expression and can break on quotes or SQL syntax. |
-| C-02 | High | Open | Parameterize the ID in `DeleteVoice`; do not concatenate user/data values into SQL. |
-| C-03 | Medium | Open | Add exception-safe transaction handling and `try/finally` cleanup to database methods, including stream allocation in `Commit`. |
-| C-04 | Medium | Open | Make `Vacuum` exception-safe: restore the previous connection state in a finally block and remove the busy-wait loop. |
+| C-01 | High | Needs verification | Parameterize the SQL in `GUIGridRefreshFiltered`; current filter text is concatenated into a LIKE expression and can break on quotes or SQL syntax. |
+| C-02 | High | Needs verification | Parameterize the ID in `DeleteVoice`; do not concatenate user/data values into SQL. |
+| C-03 | Medium | In progress | Add exception-safe transaction handling and `try/finally` cleanup to database methods, including stream allocation in `Commit`. |
+| C-04 | Medium | Needs verification | Make `Vacuum` exception-safe: restore the previous connection state in a finally block and remove the busy-wait loop. |
 | C-05 | Medium | Needs verification | Review dynamic table-name use in `CleanTable`; allow only a fixed whitelist of known table names. |
 | C-06 | Medium | Open | Add tests for duplicate voice IDs/names, overwrite cancellation, empty BLOBs, missing database, and failed database operations. |
 
@@ -179,6 +179,29 @@ Verification status:
 - No real PSS-780 hardware test has been performed.
 - A-02 checksum behavior remains untouched pending comparison with trusted Yamaha reference data.
 - The new VMEM loader currently validates length/nibbles/trailing F7 but full Yamaha header/checksum validation remains in A-09.
+
+## 2026-12-27 — Second implementation batch
+
+Additional work committed on `midi-transport-rtmidi-evaluation`:
+
+- A-02: Added `Yamaha7BitChecksumFromSum` implementing the 7-bit complement rule. A sum divisible by 128 now yields checksum 0 rather than the invalid value 128. The BW importer now sums the transmitted high/low nibble bytes (the actual SysEx payload), not the original packed VMEM bytes. Boundary tests added for sums 0, 1, 127, 128, and 129. Relevant commits: `4b3ba69d51532457581821107387e3134da6108d`, `6e5ffd13601beac959473a27f7240796e310e4d0`, `6922b35294832eaf11b9e8abb2ed1eb2b6f16004`, `04ecac54569cbee7880bc86a3f15e8294a156959`.
+- A-07/A-09: VMEM SysEx loading now checks the PSS-x80 header `F0 43 76 00`, expected frame length, nibble ranges, and final `F7`; it stages decoded bytes before updating the voice. Commit: `cce8b4bd3d50755d326d61bd37fbf60a5cabdc45`.
+- A-08: Changed `LoadBankFromStream` to return success/failure, parse all five frames into temporary voice objects, and update the live bank only if every frame succeeds. Main-form callers now report invalid/incomplete banks and avoid updating labels on failed loads. Commits: `0e4073a09c74af3f3c0df90afbe496771f2d35fc`, `28ee5c84fdc2506003e7cbc69705ae3ffb57fae8`, `9cdb9da6886dfd2946db1d2d23a6bccb3b32d962`.
+- A-10: Added bounds and nil checks to bank voice accessors; invalid VCED reads return a zeroed record and invalid name writes are ignored. Included in commit `0e4073a09c74af3f3c0df90afbe496771f2d35fc`.
+- C-01/C-02: Database voice filtering and deletion now use bound SQL parameters. Commit: `14e383808a3b0eec3e86ba64ee0d3157bb37e4af`.
+- C-03: `GetVoice` and `Commit` now close/rollback transactions on exceptions and release the temporary stream in a finally block. Other database methods still need an exception-safety pass. Commit: `3b6f2075ed1cbdc0799baa4309ba4b076427be36`.
+- C-04: Reworked `Vacuum` to remove the busy-wait and restore the prior connection state in a finally block. Commit: `14e383808a3b0eec3e86ba64ee0d3157bb37e4af`.
+- C-05: `CleanTable` now accepts only the application-owned `VOICES` table and no longer interpolates arbitrary table names. Commit: `14e383808a3b0eec3e86ba64ee0d3157bb37e4af`.
+- `SysExVoiceToStream` now explicitly accepts a one-based bank number from 1 through 5 and rejects invalid values before modifying the destination stream. Commit: `8d8c2e3472b1df3359c54891d2f039d9a24436dc`.
+- Corrected the data integrity test's pointer assertion in commit `6a06794769b55d25f203297b5708709905ffe706`.
+
+Verification status:
+- All changes are committed to the development branch.
+- The data-integrity CI workflow has not yet produced a visible run/status for the pushed commits. The new tests therefore remain unverified by execution.
+- No local FPC/Lazarus compiler is installed in this environment.
+- No real hardware test or known-good PSS-x80 bank fixture comparison has been performed.
+- A-09 is only partially implemented: checksum validation on incoming frames and complete rejection of malformed concatenated SysEx still need to be added.
+- C-03 remains in progress because AddVoice, grid refresh, GetVoiceList, and other DB methods still need consistent rollback/resource cleanup.
 
 # How to continue
 
