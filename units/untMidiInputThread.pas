@@ -323,9 +323,11 @@ begin
   end;
   if AData[0] >= $80 then
   begin
-    QueueShort(AData[0],
-      IfThen(Length(AData) > 1, AData[1], 0),
-      IfThen(Length(AData) > 2, AData[2], 0));
+    B1 := 0;
+    B2 := 0;
+    if Length(AData) > 1 then B1 := AData[1];
+    if Length(AData) > 2 then B2 := AData[2];
+    QueueShort(AData[0], B1, B2);
   end;
 end;
 
@@ -380,6 +382,7 @@ var
   Buffer: array of Byte;
   Delta: Double;
   PortName: string;
+  B1, B2: Byte;
 begin
   FRtDevice := rtmidi_in_create_default();
   if not RtMidiCheck(FRtDevice, 'Create RtMidi input') then
@@ -452,7 +455,7 @@ begin
     on E: Exception do
     begin
       FErrorText := E.Message;
-      if not FReady.WaitFor(0) = wrSignaled then SetOpenResult(False, E.Message)
+      if FReady.WaitFor(0) <> wrSignaled then SetOpenResult(False, E.Message)
       else QueueError(E.Message);
     end;
   end;
