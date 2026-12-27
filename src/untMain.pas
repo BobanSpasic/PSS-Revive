@@ -503,6 +503,7 @@ var
   SampleTimes: array[1..SampleCount] of QWord;
   MedianTime, P95Time: QWord;
   P95Index: Integer;
+  SliderValuesCaptured: Boolean;
   I, J, SliderCount, EditCount, OtherCount: Integer;
   T0, Elapsed, Total, Worst: QWord;
   LogName: string;
@@ -516,8 +517,10 @@ var
   {$ENDIF}
   begin
     {$IFDEF WINDOWS}
-    QueryPerformanceCounter(Counter);
-    QueryPerformanceFrequency(Frequency);
+    if not QueryPerformanceFrequency(Frequency) or (Frequency <= 0) then
+      Exit(GetTickCount64 * 1000);
+    if not QueryPerformanceCounter(Counter) then
+      Exit(GetTickCount64 * 1000);
     Result := (QWord(Counter) div QWord(Frequency)) * 1000000 +
       ((QWord(Counter) mod QWord(Frequency)) * 1000000) div
       QWord(Frequency);
@@ -588,6 +591,7 @@ var
     K: Integer;
     OldLoadingBank: Boolean;
   begin
+    if not SliderValuesCaptured then Exit;
     OldLoadingBank := LoadingBank;
     LoadingBank := True;
     BeginEditorUpdate;
@@ -602,6 +606,7 @@ var
         LoadingBank := OldLoadingBank;
       end;
     end;
+    SliderValuesCaptured := False;
   end;
 
   procedure RunAllControlPass;
@@ -667,6 +672,7 @@ var
 
 begin
   if not Assigned(FBenchmarkButton) then Exit;
+  SliderValuesCaptured := False;
   FBenchmarkButton.Enabled := False;
   Log := TStringList.Create;
   try
@@ -709,6 +715,7 @@ begin
         SavedPositions[SliderCount] := Round(SliderControls[SliderCount].Position);
         Inc(SliderCount);
       end;
+    SliderValuesCaptured := True;
     Log.Add('Timing source: QueryPerformanceCounter on Windows; gettimeofday on Unix (microseconds).');
     Log.Add('Method: synchronous LCL Invalidate/Update calls plus synthetic slider changes; MIDI transmission is suppressed.');
     Log.Add('Note: this measures application-side repaint/update work, not final display presentation or GPU/compositor latency.');
