@@ -58,7 +58,7 @@ Priority: Critical / High. Address these before release packaging.
 | B-07 | Medium | Open | Migrate PortMidi output in `PSSMidiTransport` away from legacy `untPortMIDI` wrapper to the dynamic PortMidi API, after confirming API parity and device-index mapping. |
 | B-08 | Medium | Needs verification | Test and document PortMidi and RtMidi behavior for real-time bytes interleaved with SysEx, running status, one-byte/two-byte messages, and fragmented SysEx. |
 | B-09 | Medium | Needs verification | Verify backend DLL loading, error reporting, architecture matching, and the GitHub Actions artifact/storage workflow on clean Win32 and x64 runners. |
-| B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer, CoreMIDI, and JACK through RtMidi; test on Linux/macOS architectures. Linux x86-64 and shared Pascal transport CI pass; ARM64/macOS matrix is still running. |
+| B-10 | High | In progress | Add explicit native MIDI API selection for ALSA Sequencer, CoreMIDI, and JACK through RtMidi; test on Linux/macOS architectures. Linux x86-64 and ARM64 ALSA builds/tests pass, the shared Pascal transport job passes, and Windows x64 PortMidi/RtMidi DLL builds pass; macOS CoreMIDI jobs are still running. |
 | B-11 | Medium | Open | Implement and test native BSD MIDI access. Treat FreeBSD raw `/dev/umidi*` and NetBSD/OpenBSD `/dev/rmidiN` / sequencer interfaces as separate targets; do not assume one BSD API. |
 | B-12 | Medium | Open | Implement Haiku native MIDI support through a small C/C++ bridge to the supported MIDI 2Kit API, preserving the shared transport contract. |
 
@@ -289,8 +289,8 @@ Implemented source changes:
 - Added dynamic bindings for RtMidi's API-specific C constructors (`rtmidi_in_create` and `rtmidi_out_create`) and per-API compiled-backend detection.
 - Updated MIDI input, device enumeration, output transport, editor backend dropdown, and standalone MIDI monitor to use the selected API consistently.
 - Preserved the legacy `RtMidi` settings value by mapping it to automatic RtMidi selection.
-- Added regression assertions for the native API ID mapping and backend display-name mapping.
-- Added a Linux x86-64/ARM64 ALSA and macOS x86-64/ARM64 CoreMIDI CI matrix that builds RtMidi 6.1 against the platform-native API and compiles/runs the Pascal transport tests.
+- Added regression assertions for the native API ID mapping and backend display-name mapping, plus smoke coverage that enumerates and constructs the explicit ALSA/CoreMIDI/JACK input and output transports when each API is compiled in.
+- Added a Linux x86-64/ARM64 ALSA and macOS x86-64/ARM64 CoreMIDI CI matrix that builds RtMidi 6.1 against the platform-native API and compiles/runs the Pascal transport tests. Linux x86-64 and ARM64 matrix jobs have passed; macOS CoreMIDI jobs are still running. The shared Pascal transport job and Windows x64 PortMidi/RtMidi DLL build job also passed in run 117.
 - Added `docs/MIDI_BACKENDS.md` documenting the current API choices, architecture targets, BSD differences, and Haiku roadmap.
 
 Relevant commits:
@@ -310,8 +310,19 @@ Verification and remaining work:
 
 - Source changes are committed, but the new Linux/macOS CI matrix has not yet been observed running. Do not mark B-10 Done until CI succeeds.
 - No local Free Pascal compiler or Lazarus build is available in this session; no local compilation was performed.
-- No ALSA/CoreMIDI/JACK hardware test has been performed.
+- No ALSA/CoreMIDI/JACK hardware test has been performed. The Linux CI runners have no `/dev/snd/seq` device, so ALSA port creation correctly reports no sequencer; the CI validates compilation, API discovery, and graceful handling of the unavailable runtime device, not physical MIDI I/O.
 - The RtMidi explicit API C functions must be checked against the exact RtMidi shared-library ABI shipped in each target package.
 - BSD is not implemented as a distinct native backend. FreeBSD's raw `/dev/umidi*` interface and NetBSD/OpenBSD `rmidi`/sequencer interfaces differ; JACK/PortMidi remain fallback options where built and installed.
 - Haiku is planned around a native MIDI 2Kit bridge; it is not implemented.
 - Further work: improve API capability reporting per platform, validate dynamic library search/version handling, add clean-install package jobs, then implement/test BSD and Haiku backends separately.
+
+
+Additional CI observations from run 117 (`52154340279`):
+
+- Linux x86-64 ALSA: passed (RtMidi 6.1 native ALSA build, Pascal compilation, data-integrity tests, and transport smoke tests).
+- Linux ARM64 ALSA: passed (same checks on AArch64).
+- Shared Pascal transport job: passed.
+- Windows x64 PortMidi and RtMidi DLL build: passed.
+- macOS x86-64 CoreMIDI and macOS ARM64 CoreMIDI: pending at the time of this update.
+- Linux CI has no ALSA sequencer device node, so it cannot validate actual port I/O.
+- A follow-up smoke-test change for explicit API constructors was committed as `fcb773a92638d0c55373e6b874bb64d68cd933e2`; its own workflow run is pending.
