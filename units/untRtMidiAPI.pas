@@ -30,6 +30,8 @@ type
   TRtMidiHandle = PRtMidiWrapper;
 
   TRtMidiCreateDefault = function: TRtMidiHandle; cdecl;
+  TRtMidiCreateInput = function(Api: LongInt; ClientName: PChar; QueueSizeLimit: Cardinal): TRtMidiHandle; cdecl;
+  TRtMidiCreateOutput = function(Api: LongInt; ClientName: PChar): TRtMidiHandle; cdecl;
   TRtMidiFree = procedure(Device: TRtMidiHandle); cdecl;
   TRtMidiPortCount = function(Device: TRtMidiHandle): Cardinal; cdecl;
   TRtMidiPortName = function(Device: TRtMidiHandle; PortNumber: Cardinal;
@@ -53,6 +55,8 @@ type
 
 var
   rtmidi_in_create_default: TRtMidiCreateDefault = nil;
+  rtmidi_in_create: TRtMidiCreateInput = nil;
+  rtmidi_out_create: TRtMidiCreateOutput = nil;
   rtmidi_in_free: TRtMidiFree = nil;
   rtmidi_in_get_port_count: TRtMidiPortCount = nil;
   rtmidi_in_get_port_name: TRtMidiPortName = nil;
@@ -71,6 +75,9 @@ var
   rtmidi_get_version: TRtMidiGetVersion = nil;
 
 function RtMidiAvailable: Boolean;
+function RtMidiApiAvailable(Api: LongInt): Boolean;
+function RtMidiCreateInputForApi(Api: LongInt): TRtMidiHandle;
+function RtMidiCreateOutputForApi(Api: LongInt): TRtMidiHandle;
 function RtMidiDeviceOK(Device: TRtMidiHandle): Boolean;
 function RtMidiVersion: string;
 function RtMidiErrorText(Device: TRtMidiHandle): string;
@@ -144,6 +151,8 @@ begin
   if RtMidiLibrary = dynlibs.NilHandle then Exit;
 
   Pointer(rtmidi_in_create_default) := Resolve('rtmidi_in_create_default');
+  Pointer(rtmidi_in_create) := Resolve('rtmidi_in_create');
+  Pointer(rtmidi_out_create) := Resolve('rtmidi_out_create');
   Pointer(rtmidi_in_free) := Resolve('rtmidi_in_free');
   Pointer(rtmidi_in_get_port_count) := Resolve('rtmidi_get_port_count');
   Pointer(rtmidi_in_get_port_name) := Resolve('rtmidi_get_port_name');
@@ -161,7 +170,8 @@ begin
   Pointer(rtmidi_get_compiled_api) := Resolve('rtmidi_get_compiled_api');
   Pointer(rtmidi_get_version) := Resolve('rtmidi_get_version');
 
-  Result := Assigned(rtmidi_in_create_default) and Assigned(rtmidi_in_free) and
+  Result := Assigned(rtmidi_in_create_default) and Assigned(rtmidi_in_create) and
+    Assigned(rtmidi_out_create) and Assigned(rtmidi_in_free) and
     Assigned(rtmidi_in_get_port_count) and Assigned(rtmidi_in_get_port_name) and
     Assigned(rtmidi_open_port) and Assigned(rtmidi_close_port) and
     Assigned(rtmidi_in_ignore_types) and Assigned(rtmidi_in_get_message) and
@@ -174,7 +184,8 @@ begin
   begin
     UnloadLibrary(RtMidiLibrary);
     RtMidiLibrary := dynlibs.NilHandle;
-    rtmidi_in_create_default := nil; rtmidi_in_free := nil;
+    rtmidi_in_create_default := nil; rtmidi_in_create := nil;
+    rtmidi_out_create := nil; rtmidi_in_free := nil;
     rtmidi_in_get_port_count := nil; rtmidi_in_get_port_name := nil;
     rtmidi_open_port := nil; rtmidi_close_port := nil;
     rtmidi_in_ignore_types := nil; rtmidi_in_get_message := nil;
@@ -205,7 +216,7 @@ begin
     Result := PRtMidiWrapper6(Device)^.Ok;
 end;
 
-function RtMidiAvailable: Boolean;
+function RtMidiApiAvailable(Api: LongInt): Boolean;
 var
   Count, I: LongInt;
   Apis: array of LongInt;
@@ -217,10 +228,30 @@ begin
   SetLength(Apis, Count);
   Count := rtmidi_get_compiled_api(@Apis[0], Length(Apis));
   if Count <= 0 then Exit;
-  // Only advertise a real platform backend, not RtMidi's dummy API.
   for I := 0 to Count - 1 do
-    if (Apis[I] = 1) or (Apis[I] = 2) or (Apis[I] = 3) or (Apis[I] = 4) then
-      Exit(True);
+    if Apis[I] = Api then Exit(True);
+end;
+
+function RtMidiAvailable: Boolean;
+begin
+  Result := RtMidiApiAvailable(1) or RtMidiApiAvailable(2) or
+    RtMidiApiAvailable(3) or RtMidiApiAvailable(4);
+end;
+
+function RtMidiCreateInputForApi(Api: LongInt): TRtMidiHandle;
+begin
+  if Api = 0 then
+    Result := rtmidi_in_create_default()
+  else
+    Result := rtmidi_in_create(Api, 'PSS-Revive', 1024);
+end;
+
+function RtMidiCreateOutputForApi(Api: LongInt): TRtMidiHandle;
+begin
+  if Api = 0 then
+    Result := rtmidi_out_create_default()
+  else
+    Result := rtmidi_out_create(Api, 'PSS-Revive');
 end;
 
 function RtMidiErrorText(Device: TRtMidiHandle): string;
