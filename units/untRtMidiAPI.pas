@@ -1,0 +1,163 @@
+unit untRtMidiAPI;
+
+{$mode objfpc}{$H+}
+{$packrecords c}
+
+interface
+
+uses Dynlibs, SysUtils;
+
+type
+  PRtMidiWrapper = ^TRtMidiWrapper;
+  TRtMidiWrapper = record
+    Ptr: Pointer;
+    CallbackProxy: Pointer;
+    ErrorCallbackProxy: Pointer;
+    Ok: Boolean;
+    Msg: PChar;
+  end;
+  TRtMidiHandle = PRtMidiWrapper;
+
+  TRtMidiCreateDefault = function: TRtMidiHandle; cdecl;
+  TRtMidiFree = procedure(Device: TRtMidiHandle); cdecl;
+  TRtMidiPortCount = function(Device: TRtMidiHandle): Cardinal; cdecl;
+  TRtMidiPortName = function(Device: TRtMidiHandle; PortNumber: Cardinal;
+    Buffer: PChar; BufferLength: PLongInt): LongInt; cdecl;
+  TRtMidiOpenPort = procedure(Device: TRtMidiHandle; PortNumber: Cardinal;
+    PortName: PChar); cdecl;
+  TRtMidiClosePort = procedure(Device: TRtMidiHandle); cdecl;
+  TRtMidiIgnoreTypes = procedure(Device: TRtMidiHandle; MidiSysEx,
+    MidiTime, MidiSense: Boolean); cdecl;
+  TRtMidiGetMessage = function(Device: TRtMidiHandle; MessageData: PByte;
+    MessageSize: PSizeUInt): Double; cdecl;
+  TRtMidiSendMessage = function(Device: TRtMidiHandle; MessageData: PByte;
+    MessageLength: LongInt): LongInt; cdecl;
+
+var
+  rtmidi_in_create_default: TRtMidiCreateDefault = nil;
+  rtmidi_in_free: TRtMidiFree = nil;
+  rtmidi_in_get_port_count: TRtMidiPortCount = nil;
+  rtmidi_in_get_port_name: TRtMidiPortName = nil;
+  rtmidi_open_port: TRtMidiOpenPort = nil;
+  rtmidi_close_port: TRtMidiClosePort = nil;
+  rtmidi_in_ignore_types: TRtMidiIgnoreTypes = nil;
+  rtmidi_in_get_message: TRtMidiGetMessage = nil;
+  rtmidi_out_create_default: TRtMidiCreateDefault = nil;
+  rtmidi_out_free: TRtMidiFree = nil;
+  rtmidi_out_get_port_count: TRtMidiPortCount = nil;
+  rtmidi_out_get_port_name: TRtMidiPortName = nil;
+  rtmidi_out_send_message: TRtMidiSendMessage = nil;
+
+function RtMidiAvailable: Boolean;
+function RtMidiErrorText(Device: TRtMidiHandle): string;
+function RtMidiPortName(Device: TRtMidiHandle; PortNumber: Cardinal): string;
+function RtMidiCheck(Device: TRtMidiHandle; const Operation: string): Boolean;
+
+implementation
+
+var
+  RtMidiLibrary: TLibHandle = dynlibs.NilHandle;
+
+function Resolve(const AName: PChar): Pointer;
+begin
+  Result := GetProcedureAddress(RtMidiLibrary, AName);
+end;
+
+function LoadRtMidi: Boolean;
+var
+  Names: array[0..7] of string;
+  I: Integer;
+begin
+  Result := False;
+  {$IFDEF WINDOWS}
+  Names[0] := 'rtmidi.dll'; Names[1] := 'librtmidi.dll';
+  {$ELSE}
+    {$IFDEF DARWIN}
+    Names[0] := 'librtmidi.dylib'; Names[1] := 'librtmidi.7.dylib';
+    Names[2] := 'rtmidi';
+    {$ELSE}
+    Names[0] := 'librtmidi.so'; Names[1] := 'librtmidi.so.7';
+    Names[2] := 'librtmidi.so.6'; Names[3] := 'rtmidi';
+    {$ENDIF}
+  {$ENDIF}
+  for I := Low(Names) to High(Names) do
+    if Names[I] <> '' then
+    begin
+      RtMidiLibrary := LoadLibrary(Names[I]);
+      if RtMidiLibrary <> dynlibs.NilHandle then Break;
+    end;
+  if RtMidiLibrary = dynlibs.NilHandle then Exit;
+
+  Pointer(rtmidi_in_create_default) := Resolve('rtmidi_in_create_default');
+  Pointer(rtmidi_in_free) := Resolve('rtmidi_in_free');
+  Pointer(rtmidi_in_get_port_count) := Resolve('rtmidi_in_get_port_count');
+  Pointer(rtmidi_in_get_port_name) := Resolve('rtmidi_get_port_name');
+  Pointer(rtmidi_open_port) := Resolve('rtmidi_open_port');
+  Pointer(rtmidi_close_port) := Resolve('rtmidi_close_port');
+  Pointer(rtmidi_in_ignore_types) := Resolve('rtmidi_in_ignore_types');
+  Pointer(rtmidi_in_get_message) := Resolve('rtmidi_in_get_message');
+  Pointer(rtmidi_out_create_default) := Resolve('rtmidi_out_create_default');
+  Pointer(rtmidi_out_free) := Resolve('rtmidi_out_free');
+  Pointer(rtmidi_out_get_port_count) := Resolve('rtmidi_out_get_port_count');
+  Pointer(rtmidi_out_get_port_name) := Resolve('rtmidi_get_port_name');
+  Pointer(rtmidi_out_send_message) := Resolve('rtmidi_out_send_message');
+
+  Result := Assigned(rtmidi_in_create_default) and Assigned(rtmidi_in_free) and
+    Assigned(rtmidi_in_get_port_count) and Assigned(rtmidi_in_get_port_name) and
+    Assigned(rtmidi_open_port) and Assigned(rtmidi_close_port) and
+    Assigned(rtmidi_in_ignore_types) and Assigned(rtmidi_in_get_message) and
+    Assigned(rtmidi_out_create_default) and Assigned(rtmidi_out_free) and
+    Assigned(rtmidi_out_get_port_count) and Assigned(rtmidi_out_get_port_name) and
+    Assigned(rtmidi_out_send_message);
+  if not Result then
+  begin
+    UnloadLibrary(RtMidiLibrary);
+    RtMidiLibrary := dynlibs.NilHandle;
+  end;
+end;
+
+function RtMidiAvailable: Boolean;
+begin
+  Result := RtMidiLibrary <> dynlibs.NilHandle;
+end;
+
+function RtMidiErrorText(Device: TRtMidiHandle): string;
+begin
+  if (Device <> nil) and (Device^.Msg <> nil) then
+    Result := StrPas(Device^.Msg)
+  else
+    Result := 'Unknown RtMidi error';
+end;
+
+function RtMidiCheck(Device: TRtMidiHandle; const Operation: string): Boolean;
+begin
+  Result := (Device <> nil) and (Device^.Ok) and (Device^.Ptr <> nil);
+  if not Result and (Device <> nil) and (not Device^.Ok) then
+    raise Exception.Create(Operation + ': ' + RtMidiErrorText(Device));
+  if not Result then
+    raise Exception.Create(Operation + ': RtMidi device could not be created');
+end;
+
+function RtMidiPortName(Device: TRtMidiHandle; PortNumber: Cardinal): string;
+var
+  N: LongInt;
+  Buffer: array of Char;
+begin
+  N := 0;
+  rtmidi_in_get_port_name(Device, PortNumber, nil, @N);
+  if (not Device^.Ok) or (N <= 0) then
+    raise Exception.Create('Could not query RtMidi port name: ' + RtMidiErrorText(Device));
+  SetLength(Buffer, N + 1);
+  rtmidi_in_get_port_name(Device, PortNumber, @Buffer[0], @N);
+  if not Device^.Ok then
+    raise Exception.Create('Could not read RtMidi port name: ' + RtMidiErrorText(Device));
+  Result := StrPas(@Buffer[0]);
+end;
+
+initialization
+  LoadRtMidi;
+
+finalization
+  if RtMidiLibrary <> dynlibs.NilHandle then UnloadLibrary(RtMidiLibrary);
+
+end.
