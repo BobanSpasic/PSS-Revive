@@ -1,0 +1,189 @@
+PSS-Revive GUI Paint Benchmark
+Date/time: 27.12.2026 22:21:48
+Application: D:\Lazarus_Projects\PSS-Revive-midi-transport-rtmidi-evaluation\bin\Windows\PSS-Revive.exe
+Platform: Windows
+Screen: 1920x1080; form: 1920x700
+Editor panel: 806x700; direct child controls: 89
+Direct children: TECSlider=36; TMaskEdit=34; other=19
+Timing source: QueryPerformanceCounter on Windows; gettimeofday on Unix (microseconds).
+Method: synchronous LCL Invalidate/Update calls plus synthetic slider changes; MIDI transmission is suppressed.
+Note: this measures application-side repaint/update work, not final display presentation or GPU/compositor latency.
+Panel isolation: a second panel repaint test hides every direct child control; hide/show transitions are excluded from timing.
+
+Editor panel repaint (children visible) sample 1: 2308373 us
+Editor panel repaint (children visible) sample 2: 2225884 us
+Editor panel repaint (children visible) sample 3: 2243247 us
+Editor panel repaint (children visible) sample 4: 2204710 us
+Editor panel repaint (children visible) sample 5: 2449100 us
+Editor panel repaint (children visible) sample 6: 2311937 us
+Editor panel repaint (children visible) sample 7: 2280677 us
+Editor panel repaint (children visible) sample 8: 2240913 us
+Editor panel repaint (children visible) sample 9: 2316094 us
+Editor panel repaint (children visible) sample 10: 2242441 us
+Editor panel repaint (children visible) sample 11: 2255833 us
+Editor panel repaint (children visible) sample 12: 2238008 us
+Editor panel repaint (children visible) sample 13: 2273388 us
+Editor panel repaint (children visible) sample 14: 2249345 us
+Editor panel repaint (children visible) sample 15: 2218059 us
+Editor panel repaint (children visible) sample 16: 2277275 us
+Editor panel repaint (children visible) sample 17: 2224890 us
+Editor panel repaint (children visible) sample 18: 2291594 us
+Editor panel repaint (children visible) sample 19: 2279099 us
+Editor panel repaint (children visible) sample 20: 2244250 us
+Editor panel repaint (children visible): passes_per_sample=20 total_us=45375117 average_us_per_pass=113437,8 median_sample_us=2249345 p95_sample_us=2316094 worst_sample_us=2449100
+
+Editor panel repaint (children hidden) sample 1: 42581 us
+Editor panel repaint (children hidden) sample 2: 58094 us
+Editor panel repaint (children hidden) sample 3: 48451 us
+Editor panel repaint (children hidden) sample 4: 46502 us
+Editor panel repaint (children hidden) sample 5: 47245 us
+Editor panel repaint (children hidden) sample 6: 46407 us
+Editor panel repaint (children hidden) sample 7: 47195 us
+Editor panel repaint (children hidden) sample 8: 48818 us
+Editor panel repaint (children hidden) sample 9: 45273 us
+Editor panel repaint (children hidden) sample 10: 45023 us
+Editor panel repaint (children hidden) sample 11: 47250 us
+Editor panel repaint (children hidden) sample 12: 46430 us
+Editor panel repaint (children hidden) sample 13: 44018 us
+Editor panel repaint (children hidden) sample 14: 46744 us
+Editor panel repaint (children hidden) sample 15: 44986 us
+Editor panel repaint (children hidden) sample 16: 46188 us
+Editor panel repaint (children hidden) sample 17: 43810 us
+Editor panel repaint (children hidden) sample 18: 46384 us
+Editor panel repaint (children hidden) sample 19: 48159 us
+Editor panel repaint (children hidden) sample 20: 46305 us
+Editor panel repaint (children hidden): passes_per_sample=20 total_us=935863 average_us_per_pass=2339,7 median_sample_us=46407 p95_sample_us=48818 worst_sample_us=58094
+
+All TECSlider controls repaint sample 1: 289607 us
+All TECSlider controls repaint sample 2: 313977 us
+All TECSlider controls repaint sample 3: 299702 us
+All TECSlider controls repaint sample 4: 285758 us
+All TECSlider controls repaint sample 5: 293091 us
+All TECSlider controls repaint sample 6: 289888 us
+All TECSlider controls repaint sample 7: 279078 us
+All TECSlider controls repaint sample 8: 282220 us
+All TECSlider controls repaint sample 9: 283235 us
+All TECSlider controls repaint sample 10: 295606 us
+All TECSlider controls repaint sample 11: 284439 us
+All TECSlider controls repaint sample 12: 296104 us
+All TECSlider controls repaint sample 13: 283258 us
+All TECSlider controls repaint sample 14: 310026 us
+All TECSlider controls repaint sample 15: 291571 us
+All TECSlider controls repaint sample 16: 285282 us
+All TECSlider controls repaint sample 17: 285987 us
+All TECSlider controls repaint sample 18: 285129 us
+All TECSlider controls repaint sample 19: 279333 us
+All TECSlider controls repaint sample 20: 285570 us
+All TECSlider controls repaint: passes_per_sample=10 total_us=5798861 average_us_per_pass=28994,3 median_sample_us=285758 p95_sample_us=310026 worst_sample_us=313977
+
+All direct editor controls repaint sample 1: 848159 us
+All direct editor controls repaint sample 2: 847818 us
+All direct editor controls repaint sample 3: 853412 us
+All direct editor controls repaint sample 4: 915988 us
+All direct editor controls repaint sample 5: 885571 us
+All direct editor controls repaint sample 6: 854678 us
+All direct editor controls repaint sample 7: 863205 us
+All direct editor controls repaint sample 8: 853511 us
+All direct editor controls repaint sample 9: 850041 us
+All direct editor controls repaint sample 10: 851410 us
+All direct editor controls repaint sample 11: 842069 us
+All direct editor controls repaint sample 12: 844389 us
+All direct editor controls repaint sample 13: 850042 us
+All direct editor controls repaint sample 14: 834836 us
+All direct editor controls repaint sample 15: 844783 us
+All direct editor controls repaint sample 16: 867963 us
+All direct editor controls repaint sample 17: 866067 us
+All direct editor controls repaint sample 18: 867095 us
+All direct editor controls repaint sample 19: 850242 us
+All direct editor controls repaint sample 20: 843358 us
+All direct editor controls repaint: passes_per_sample=10 total_us=17134637 average_us_per_pass=85673,2 median_sample_us=850242 p95_sample_us=885571 worst_sample_us=915988
+
+All TMaskEdit controls repaint sample 1: 250301 us
+All TMaskEdit controls repaint sample 2: 247534 us
+All TMaskEdit controls repaint sample 3: 255682 us
+All TMaskEdit controls repaint sample 4: 246475 us
+All TMaskEdit controls repaint sample 5: 279556 us
+All TMaskEdit controls repaint sample 6: 245162 us
+All TMaskEdit controls repaint sample 7: 255704 us
+All TMaskEdit controls repaint sample 8: 247724 us
+All TMaskEdit controls repaint sample 9: 242934 us
+All TMaskEdit controls repaint sample 10: 241512 us
+All TMaskEdit controls repaint sample 11: 252503 us
+All TMaskEdit controls repaint sample 12: 253522 us
+All TMaskEdit controls repaint sample 13: 243577 us
+All TMaskEdit controls repaint sample 14: 239630 us
+All TMaskEdit controls repaint sample 15: 250068 us
+All TMaskEdit controls repaint sample 16: 250673 us
+All TMaskEdit controls repaint sample 17: 247978 us
+All TMaskEdit controls repaint sample 18: 257532 us
+All TMaskEdit controls repaint sample 19: 276978 us
+All TMaskEdit controls repaint sample 20: 248701 us
+All TMaskEdit controls repaint: passes_per_sample=10 total_us=5033746 average_us_per_pass=25168,7 median_sample_us=248701 p95_sample_us=276978 worst_sample_us=279556
+
+Other direct controls repaint sample 1: 299595 us
+Other direct controls repaint sample 2: 361157 us
+Other direct controls repaint sample 3: 337769 us
+Other direct controls repaint sample 4: 322662 us
+Other direct controls repaint sample 5: 370175 us
+Other direct controls repaint sample 6: 551895 us
+Other direct controls repaint sample 7: 438209 us
+Other direct controls repaint sample 8: 369642 us
+Other direct controls repaint sample 9: 411173 us
+Other direct controls repaint sample 10: 377137 us
+Other direct controls repaint sample 11: 334902 us
+Other direct controls repaint sample 12: 482341 us
+Other direct controls repaint sample 13: 432061 us
+Other direct controls repaint sample 14: 330088 us
+Other direct controls repaint sample 15: 310005 us
+Other direct controls repaint sample 16: 303941 us
+Other direct controls repaint sample 17: 297527 us
+Other direct controls repaint sample 18: 299245 us
+Other direct controls repaint sample 19: 406166 us
+Other direct controls repaint sample 20: 397485 us
+Other direct controls repaint: passes_per_sample=10 total_us=7433175 average_us_per_pass=37165,9 median_sample_us=361157 p95_sample_us=482341 worst_sample_us=551895
+
+Envelope graph rebuild + repaint sample 1: 71145 us
+Envelope graph rebuild + repaint sample 2: 61996 us
+Envelope graph rebuild + repaint sample 3: 62609 us
+Envelope graph rebuild + repaint sample 4: 65659 us
+Envelope graph rebuild + repaint sample 5: 65534 us
+Envelope graph rebuild + repaint sample 6: 64728 us
+Envelope graph rebuild + repaint sample 7: 64720 us
+Envelope graph rebuild + repaint sample 8: 66982 us
+Envelope graph rebuild + repaint sample 9: 65701 us
+Envelope graph rebuild + repaint sample 10: 59194 us
+Envelope graph rebuild + repaint sample 11: 56393 us
+Envelope graph rebuild + repaint sample 12: 55103 us
+Envelope graph rebuild + repaint sample 13: 54086 us
+Envelope graph rebuild + repaint sample 14: 56744 us
+Envelope graph rebuild + repaint sample 15: 55313 us
+Envelope graph rebuild + repaint sample 16: 52314 us
+Envelope graph rebuild + repaint sample 17: 83368 us
+Envelope graph rebuild + repaint sample 18: 156365 us
+Envelope graph rebuild + repaint sample 19: 89644 us
+Envelope graph rebuild + repaint sample 20: 63221 us
+Envelope graph rebuild + repaint: passes_per_sample=20 total_us=1370819 average_us_per_pass=3427,0 median_sample_us=63221 p95_sample_us=89644 worst_sample_us=156365
+
+Synthetic slider changes + linked UI updates sample 1: 79489 us
+Synthetic slider changes + linked UI updates sample 2: 74913 us
+Synthetic slider changes + linked UI updates sample 3: 67617 us
+Synthetic slider changes + linked UI updates sample 4: 69694 us
+Synthetic slider changes + linked UI updates sample 5: 87083 us
+Synthetic slider changes + linked UI updates sample 6: 73126 us
+Synthetic slider changes + linked UI updates sample 7: 71120 us
+Synthetic slider changes + linked UI updates sample 8: 69881 us
+Synthetic slider changes + linked UI updates sample 9: 67678 us
+Synthetic slider changes + linked UI updates sample 10: 70367 us
+Synthetic slider changes + linked UI updates sample 11: 69129 us
+Synthetic slider changes + linked UI updates sample 12: 69809 us
+Synthetic slider changes + linked UI updates sample 13: 67762 us
+Synthetic slider changes + linked UI updates sample 14: 72152 us
+Synthetic slider changes + linked UI updates sample 15: 70544 us
+Synthetic slider changes + linked UI updates sample 16: 67198 us
+Synthetic slider changes + linked UI updates sample 17: 69480 us
+Synthetic slider changes + linked UI updates sample 18: 77562 us
+Synthetic slider changes + linked UI updates sample 19: 70156 us
+Synthetic slider changes + linked UI updates sample 20: 68511 us
+Synthetic slider changes + linked UI updates: passes_per_sample=3 total_us=1433271 average_us_per_pass=23887,9 median_sample_us=69881 p95_sample_us=79489 worst_sample_us=87083
+
+Benchmark completed. All slider values and original editor child visibility states were restored; voice data, bank contents, and MIDI state were not changed.
