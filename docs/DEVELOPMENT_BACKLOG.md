@@ -464,3 +464,28 @@ Source-level investigation on `midi-transport-rtmidi-evaluation` (branch head be
 - Preliminary conclusion: BGRA is unlikely to be the main cause of the visible left-to-right/top-to-bottom repaint of the editor. The strongest code-level candidates are the large number of individually painted child controls (especially ECSlider), Windows LCL child-window repaint behavior, and redundant chart/control updates during bulk changes. This remains a hypothesis until instrumented on Windows and compared with Qt/Linux.
 - No component replacement or GUI behavior change was made in this investigation. Next steps are to add lightweight paint/event timing counters, suppress duplicate chart rebuilds during bulk voice loading, and compare Windows versus Qt repaint counts and durations. Preserve the original working voice load/save/edit/send workflows.
 - Verification level: source inspection and upstream ECSlider implementation review only. No Windows runtime, Lazarus build, or physical MIDI test was available in this session.
+
+
+## 2026-12-27 — Editor update batching and Live Preview duplicate-send cleanup
+
+Implemented on `midi-transport-rtmidi-evaluation`:
+
+- Added nested editor-update batching (`BeginEditorUpdate`, `EndEditorUpdate`, `RequestGraphRefresh`). Slider-driven graph refresh requests are deferred while a bulk operation is active and coalesced into one refresh at the end.
+- Wrapped `VoiceToGUI` in a batch and temporarily enables `LoadingBank` while assigning all controls. This prevents programmatic slider changes from transmitting intermediate voices in Live Preview, including when a received SysEx voice is displayed. The previous `LoadingBank` state is restored even if the update raises an exception.
+- Wrapped voice randomization in the same batch. The graph is rebuilt once after the complete randomized voice is applied. The existing final `S.Position` change remains the single Live Preview trigger, preserving the previous randomize behavior.
+- Removed the redundant full-panel linked-edit synchronization from the hot path? No: the final one-pass synchronization in `VoiceToGUI` is retained to guarantee that all numeric editors and special slider images match the loaded voice.
+- Removed the second Live Preview transmission from `MaskEditLinkedEdit`. Changing a numeric editor already changes its associated slider, whose `OnChange` handler performs the immediate Live Preview send. The old mask-edit handler then independently serialized and sent the same voice again. The mask handler now clamps and applies the value, and relies on the slider event for the one required send.
+- Preserved immediate Live Preview transmission for interactive slider changes in `SliderLinkedEdit`; MIDI transmission has not been debounced or delayed.
+- Added exception-safe restoration around the batch end so the `LoadingBank` state cannot remain stuck if the final graph refresh raises an exception.
+
+Commits:
+- `4c1294caab71133726851d8fce315bf02b717433` — initial batching and duplicate-send cleanup.
+- `2678d9809c2b7cb60c9f401e2bfa4e4cf25a05fe` — correct Pascal variable declaration and make state restoration exception-safe.
+
+Verification:
+- Re-fetched the committed source and inspected the modified methods and LFM event bindings.
+- Confirmed all editor sliders still use their original event handlers; the envelope-related sliders still route through `SliderChange`, and all slider paths still reach the Live Preview sender for interactive changes.
+- Confirmed `MaskEditLinkedEdit` no longer calls the MIDI send path, while `SliderLinkedEdit` still does.
+- Confirmed `VoiceToGUI` and randomization both batch graph refreshes and restore update state in `finally` blocks.
+- Static source checks only. Free Pascal/Lazarus are unavailable here, so compilation and runtime GUI testing have not been performed. No Windows repaint timing or physical MIDI test has been performed.
+- Remaining investigation: Windows child-control repaint cost is not yet optimized. Do not replace EC-Controls or restructure the 70-control editor until a Windows timing profile establishes whether individual control painting, Windows LCL child-window behavior, or another bottleneck dominates.
