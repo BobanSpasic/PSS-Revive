@@ -11,7 +11,7 @@ on:
       - '.github/workflows/build-midi-backend-dlls.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -27,11 +27,11 @@ jobs:
 
       - name: Build PortMidi
         shell: pwsh
-        run: .\scripts\build-portmidi-windows.ps1 -Architecture ${{ matrix.architecture }}
+        run: .\\scripts\\build-portmidi-windows.ps1 -Architecture ${{ matrix.architecture }}
 
       - name: Build RtMidi
         shell: pwsh
-        run: .\scripts\build-rtmidi-windows.ps1 -Architecture ${{ matrix.architecture }}
+        run: .\\scripts\\build-rtmidi-windows.ps1 -Architecture ${{ matrix.architecture }}
 
       - name: Stage runtime DLLs
         shell: pwsh
@@ -49,3 +49,40 @@ jobs:
           path: backend-dlls/${{ matrix.architecture }}/*
           if-no-files-found: error
           retention-days: 30
+
+  store:
+    name: Store Windows DLLs in repository
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out build branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+
+      - name: Download Win32 DLLs
+        uses: actions/download-artifact@v4
+        with:
+          name: PSS-Revive-MIDI-backends-Win32
+          path: runtime/windows/Win32
+
+      - name: Download x64 DLLs
+        uses: actions/download-artifact@v4
+        with:
+          name: PSS-Revive-MIDI-backends-x64
+          path: runtime/windows/x64
+
+      - name: Commit runtime DLLs
+        shell: bash
+        run: |
+          set -euo pipefail
+          git add runtime/windows
+          if git diff --cached --quiet; then
+            echo "Runtime DLLs are already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add Windows MIDI backend runtime DLLs"
+          git push
