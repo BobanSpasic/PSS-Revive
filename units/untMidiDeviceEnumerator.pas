@@ -69,9 +69,10 @@ begin
   begin
     Info := Pm_GetDeviceInfo(I);
     if Info = nil then Continue;
-    Name := '';
-    if Info^.interf <> nil then Name := StrPas(Info^.interf) + ': ';
+    Name := IntToStr(I) + #9;
     if Info^.name <> nil then Name := Name + StrPas(Info^.name);
+    Name := Name + #9;
+    if Info^.interf <> nil then Name := Name + StrPas(Info^.interf);
     if Info^.input <> 0 then
       FInputs.AddObject(Name, TObject(PtrInt(I + 1)));
     if Info^.output <> 0 then
