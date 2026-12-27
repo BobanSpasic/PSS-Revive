@@ -228,6 +228,7 @@ begin
   sl := TStringList.Create;
   try
     sl.Delimiter := ';';
+    SQLQuery.Close;
     if Filtered then
     begin
       SQLQuery.SQL.Text := 'SELECT NAME, ID FROM VOICES WHERE NAME LIKE :FILTER';
@@ -235,8 +236,6 @@ begin
     end
     else
       SQLQuery.SQL.Text := 'SELECT NAME, ID FROM VOICES';
-
-    SQLQuery.Close;
     SQLTrans.StartTransaction;
     try
       SQLQuery.Open;
