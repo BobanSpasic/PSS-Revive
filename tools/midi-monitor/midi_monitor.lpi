@@ -1,0 +1,43 @@
+<?xml version="1.0"?>
+<CONFIG>
+  <ProjectOptions>
+    <Version Value="12"/>
+    <General>
+      <Title Value="PSS MIDI Monitor"/>
+      <UseAppBundle Value="False"/>
+      <ResourceType Value="res"/>
+    </General>
+    <BuildModes Count="1">
+      <Item1 Name="Default" Default="True"/>
+    </BuildModes>
+    <CompilerOptions>
+      <Target>
+        <Filename Value="midi_monitor"/>
+      </Target>
+      <SearchPaths>
+        <OtherUnitFiles Value="../../units"/>
+        <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
+      </SearchPaths>
+      <Linking>
+        <Options>
+          <Win32>
+            <GraphicApplication Value="True"/>
+          </Win32>
+        </Options>
+      </Linking>
+    </CompilerOptions>
+    <Units Count="2">
+      <Unit0>
+        <Filename Value="midi_monitor.lpr"/>
+        <IsPartOfProject Value="True"/>
+      </Unit0>
+      <Unit1>
+        <Filename Value="midi_monitor_main.pas"/>
+        <IsPartOfProject Value="True"/>
+        <ComponentName Value="MidiMonitorForm"/>
+        <HasResources Value="False"/>
+        <UnitName Value="midi_monitor_main"/>
+      </Unit1>
+    </Units>
+  </ProjectOptions>
+</CONFIG>
