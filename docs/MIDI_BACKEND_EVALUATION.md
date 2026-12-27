@@ -150,3 +150,32 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 The Linux CI job compiles the transport and threaded-input units, tests invalid-device startup/shutdown, exercises RtMidi output enumeration, and validates SysEx framing. It tests both RtMidi 6.0 (system package) and 6.1 (built from source). The Windows CI job builds the PortMidi and RtMidi x64 DLLs.
 
 These are build/runtime-loader checks, not proof of real MIDI traffic. No MIDI loopback device or physical PSS keyboard has yet been used in CI. Input open/close, actual short messages, large SysEx reception, reconnect behavior and GUI responsiveness still need loopback and hardware verification.
+
+
+## Standalone MIDI input monitor
+
+A console diagnostic program is available at `tests/midi_monitor.lpr`. It uses the same threaded input reader as the application, but reports incoming traffic directly to the terminal. This allows MIDI input to be checked without loading the Lazarus GUI or invoking the PSS voice-dump parser.
+
+Compile it from the repository root:
+
+```sh
+mkdir -p build/midi-monitor
+fpc -Fu./units -Fu./ext_units -FU./build/midi-monitor -FE./build/midi-monitor tests/midi_monitor.lpr
+```
+
+List available input ports:
+
+```sh
+./build/midi-monitor/midi_monitor --list
+```
+
+Monitor a selected input for 30 seconds (device indices are the indices shown by `--list`):
+
+```sh
+./build/midi-monitor/midi_monitor --backend portmidi --device 0
+./build/midi-monitor/midi_monitor --backend rtmidi --device 0 --seconds 60
+```
+
+Use `--seconds 0` to monitor until interrupted. Short MIDI messages are printed as hexadecimal bytes. SysEx messages are reported with their full byte length and the first 32 bytes; the diagnostic intentionally avoids dumping potentially huge messages in full. The monitor does not transmit data or modify the synthesizer.
+
+The CI pipeline compiles the monitor and runs its help path, but does not attempt to open a physical MIDI port. Real device, loopback, large-SysEx and reconnect tests remain manual verification tasks.
