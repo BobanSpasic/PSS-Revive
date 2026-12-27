@@ -82,7 +82,8 @@ begin
       S := StrToInt(vedStream.Strings[35]);
     end;
     voice.FPSSx80_VMEM_Params := VCEDtoVMEM(voice.FPSSx80_VCED_Params);
-    voice.SysExVoiceToStream(0, syxStream);
+    // SysExVoiceToStream accepts a one-based bank number.
+    voice.SysExVoiceToStream(1, syxStream);
     syxStream.SaveToFile(syxName);
     Result := ExtractFileName(syxName);
   end;
