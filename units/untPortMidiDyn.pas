@@ -185,8 +185,7 @@ begin
 end;
 
 initialization
-  LoadPortMidi;
-  if PortMidiAvailable then InitializePortMidi;
+  if LoadPortMidi then InitializePortMidi;
 
 finalization
   TerminatePortMidi;
