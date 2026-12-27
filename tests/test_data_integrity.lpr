@@ -66,7 +66,7 @@ begin
     Check(not StrToSysExStream('F0 43 0G 7F F7', Stream),
       'invalid hexadecimal digit is rejected');
     Check(Stream.Size = 1, 'failed parse leaves destination unchanged');
-    Check(Stream.Memory^ = $55, 'destination contents remain unchanged');
+    Check(PByte(Stream.Memory)^ = $55, 'destination contents remain unchanged');
 
     Check(not StrToSysExStream('F0 43 7F', Stream),
       'too-short SysEx is rejected');
