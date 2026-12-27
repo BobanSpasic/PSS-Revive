@@ -819,6 +819,8 @@ begin
     begin
       RunPanelPass;
       RunSliderPass;
+      RunEditPass;
+      RunOtherPass;
       RunAllControlPass;
       RunGraphPass;
       RunSliderChangePass;
