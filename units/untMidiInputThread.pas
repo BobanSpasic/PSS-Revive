@@ -47,6 +47,9 @@ type
     FQueueLock: TRTLCriticalSection;
     FPending: TList;
     FDispatchQueued: Boolean;
+    FQueueOverflow: Boolean;
+    FPendingSysExBytes: QWord;
+    FSysExStartedAt: QWord;
     procedure QueueShort(AStatus, AData1, AData2: Byte);
     procedure QueueSysEx(AStream: TMemoryStream);
     procedure QueueError(const AMessage: string);
@@ -70,6 +73,12 @@ type
   end;
 
 implementation
+
+const
+  MAX_PENDING_EVENTS = 4096;
+  MAX_PENDING_SYSEX_BYTES = 16 * 1024 * 1024;
+  MAX_SYSEX_MESSAGE_BYTES = 1024 * 1024;
+  SYSEX_TIMEOUT_MS = 30000;
 
 procedure RtMidiInputCallback(TimeStamp: Double; MessageData: PByte;
   MessageSize: SizeUInt; UserData: Pointer); cdecl;
@@ -113,6 +122,9 @@ begin
   FReadySignaled := False;
   InitCriticalSection(FQueueLock);
   FPending := TList.Create;
+  FQueueOverflow := False;
+  FPendingSysExBytes := 0;
+  FSysExStartedAt := 0;
   FPortStream := nil;
   FRtDevice := nil;
   FRtOpened := False;
@@ -176,60 +188,88 @@ end;
 procedure TMidiInputReader.QueueShort(AStatus, AData1, AData2: Byte);
 var
   E: TMidiQueuedEvent;
-  NeedQueue: Boolean;
+  NeedQueue, Accepted: Boolean;
 begin
   E := TMidiQueuedEvent.Create;
   E.Kind := qekShort;
   E.Status := AStatus;
   E.Data1 := AData1;
   E.Data2 := AData2;
+  Accepted := False;
   EnterCriticalSection(FQueueLock);
   try
-    FPending.Add(E);
-    NeedQueue := not FDispatchQueued;
-    FDispatchQueued := True;
+    if FPending.Count < MAX_PENDING_EVENTS then
+    begin
+      FPending.Add(E);
+      Accepted := True;
+      NeedQueue := not FDispatchQueued;
+      FDispatchQueued := True;
+    end
+    else
+      FQueueOverflow := True;
   finally
     LeaveCriticalSection(FQueueLock);
   end;
-  if NeedQueue then TThread.Queue(Self, @DispatchPending);
+  if not Accepted then E.Free
+  else if NeedQueue then TThread.Queue(Self, @DispatchPending);
 end;
 
 procedure TMidiInputReader.QueueSysEx(AStream: TMemoryStream);
 var
   E: TMidiQueuedEvent;
-  NeedQueue: Boolean;
+  NeedQueue, Accepted: Boolean;
 begin
+  if not Assigned(AStream) then Exit;
   E := TMidiQueuedEvent.Create;
   E.Kind := qekSysEx;
   E.Stream := AStream;
+  Accepted := False;
   EnterCriticalSection(FQueueLock);
   try
-    FPending.Add(E);
-    NeedQueue := not FDispatchQueued;
-    FDispatchQueued := True;
+    if (AStream.Size <= MAX_SYSEX_MESSAGE_BYTES) and
+      (FPending.Count < MAX_PENDING_EVENTS) and
+      (FPendingSysExBytes + QWord(AStream.Size) <= MAX_PENDING_SYSEX_BYTES) then
+    begin
+      FPending.Add(E);
+      Inc(FPendingSysExBytes, QWord(AStream.Size));
+      Accepted := True;
+      NeedQueue := not FDispatchQueued;
+      FDispatchQueued := True;
+    end
+    else
+      FQueueOverflow := True;
   finally
     LeaveCriticalSection(FQueueLock);
   end;
-  if NeedQueue then TThread.Queue(Self, @DispatchPending);
+  if not Accepted then E.Free
+  else if NeedQueue then TThread.Queue(Self, @DispatchPending);
 end;
 
 procedure TMidiInputReader.QueueError(const AMessage: string);
 var
   E: TMidiQueuedEvent;
-  NeedQueue: Boolean;
+  NeedQueue, Accepted: Boolean;
 begin
   E := TMidiQueuedEvent.Create;
   E.Kind := qekError;
   E.ErrorText := AMessage;
+  Accepted := False;
   EnterCriticalSection(FQueueLock);
   try
-    FPending.Add(E);
-    NeedQueue := not FDispatchQueued;
-    FDispatchQueued := True;
+    if FPending.Count < MAX_PENDING_EVENTS then
+    begin
+      FPending.Add(E);
+      Accepted := True;
+      NeedQueue := not FDispatchQueued;
+      FDispatchQueued := True;
+    end
+    else
+      FQueueOverflow := True;
   finally
     LeaveCriticalSection(FQueueLock);
   end;
-  if NeedQueue then TThread.Queue(Self, @DispatchPending);
+  if not Accepted then E.Free
+  else if NeedQueue then TThread.Queue(Self, @DispatchPending);
 end;
 
 procedure TMidiInputReader.DispatchPending;
@@ -237,15 +277,26 @@ var
   Local: TList;
   E: TMidiQueuedEvent;
   I: Integer;
+  Overflowed: Boolean;
 begin
   Local := TList.Create;
   EnterCriticalSection(FQueueLock);
   try
     Local.Assign(FPending);
     FPending.Clear;
+    FPendingSysExBytes := 0;
+    Overflowed := FQueueOverflow;
+    FQueueOverflow := False;
     FDispatchQueued := False;
   finally
     LeaveCriticalSection(FQueueLock);
+  end;
+  if Overflowed then
+  begin
+    E := TMidiQueuedEvent.Create;
+    E.Kind := qekError;
+    E.ErrorText := 'MIDI input queue limit reached; incoming events were dropped';
+    Local.Add(E);
   end;
   try
     for I := 0 to Local.Count - 1 do
@@ -282,8 +333,22 @@ begin
     Exit;
   end;
 
+  if (FSysExStream <> nil) and
+    ((GetTickCount64 - FSysExStartedAt) > SYSEX_TIMEOUT_MS) then
+  begin
+    FreeAndNil(FSysExStream);
+    QueueError('Timed out while receiving an incomplete SysEx message');
+  end;
+
   if FSysExStream <> nil then
   begin
+    if FSysExStream.Size >= MAX_SYSEX_MESSAGE_BYTES then
+    begin
+      FreeAndNil(FSysExStream);
+      QueueError('SysEx message exceeded the configured maximum size');
+      Exit;
+    end;
+
     if AValue = $F7 then
     begin
       FSysExStream.WriteByte(AValue);
@@ -294,11 +359,18 @@ begin
     else if AValue = $F0 then
     begin
       FreeAndNil(FSysExStream);
+      QueueError('Unexpected F0 inside an unfinished SysEx message');
       FSysExStream := TMemoryStream.Create;
       FSysExStream.WriteByte(AValue);
+      FSysExStartedAt := GetTickCount64;
     end
     else if AValue <= $7F then
-      FSysExStream.WriteByte(AValue);
+      FSysExStream.WriteByte(AValue)
+    else
+    begin
+      FreeAndNil(FSysExStream);
+      QueueError('Invalid status byte inside SysEx message');
+    end;
     Exit;
   end;
 
@@ -306,6 +378,7 @@ begin
   begin
     FSysExStream := TMemoryStream.Create;
     FSysExStream.WriteByte(AValue);
+    FSysExStartedAt := GetTickCount64;
   end
   else if AValue >= $80 then
     QueueShort(AValue, 0, 0);
@@ -349,9 +422,25 @@ begin
   if Length(AData) = 0 then Exit;
   if AData[0] = $F0 then
   begin
+    if Length(AData) > MAX_SYSEX_MESSAGE_BYTES then
+    begin
+      QueueError('RtMidi SysEx message exceeded the configured maximum size');
+      Exit;
+    end;
+    if AData[High(AData)] <> $F7 then
+    begin
+      QueueError('RtMidi delivered an incomplete SysEx message');
+      Exit;
+    end;
+    for I := 1 to High(AData) - 1 do
+      if (AData[I] > $7F) or (AData[I] = $F0) then
+      begin
+        QueueError('RtMidi delivered malformed SysEx data');
+        Exit;
+      end;
     S := TMemoryStream.Create;
     for I := 0 to High(AData) do S.WriteByte(AData[I]);
-    if AData[High(AData)] = $F7 then QueueSysEx(S) else S.Free;
+    QueueSysEx(S);
     Exit;
   end;
   if (AData[0] >= $80) and (AData[0] <> $F8) and (AData[0] <> $FE) then
