@@ -23,10 +23,17 @@ uses
 function SysExStreamToStr(const aStream: TMemoryStream): ansistring;
 function StrToSysExStream(const aString: ansistring;
   const aStream: TMemoryStream): boolean;
+function Yamaha7BitChecksumFromSum(const ASum: integer): byte;
 function Conv7to8(MSB7, LSB7: byte): integer;
 function Conv8to7(MSB8, LSB8: byte; var MSB7, LSB7: byte): boolean;
 
 implementation
+
+function Yamaha7BitChecksumFromSum(const ASum: integer): byte;
+begin
+  // Yamaha checksum: (payload sum + checksum) mod 128 must equal zero.
+  Result := byte((128 - (ASum and $7F)) and $7F);
+end;
 
 function SysExStreamToStr(const aStream: TMemoryStream): ansistring;
 var
