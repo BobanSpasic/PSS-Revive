@@ -14,13 +14,13 @@ Direct editing of the SysEx data:
 - Better Envelope graphics
 
 ## Dependencies
-Windows 64 - SQLite3 (included in download) and PortMidi runtime DLL
+Windows - SQLite3 (included in download). MIDI is optional: place `portmidi.dll` and/or `rtmidi.dll` beside the executable to enable the corresponding backend.
 
-Linux Qt5 - Libc6, sqlite3, portmidi, libQt5Pas
+Linux Qt5 / GTK2 - Libc6, sqlite3 and the selected LCL widgetset libraries. PortMidi and RtMidi are optional runtime libraries; the application detects which are installed and lists only available backends.
 
-Linux GTK2 - Libc6, sqlite3, portmidi
+macOS - CoreMIDI is provided by the OS. Install PortMidi and/or RtMidi only if you want those additional backends.
 
-FreeBSD - Libc6, sqlite3, portmidi, Qt5Pas and optional alsa_seq_server to access MIDI ports.
+BSD - MIDI backends are optional. Install a PortMidi and/or RtMidi package built for the target BSD system. The application lists a backend only when its shared library can be loaded.
 
 ## Compiling
 Developed by using [Lazarus/Freepascal.](https://www.lazarus-ide.org/)
@@ -41,13 +41,23 @@ Please use the builds from David Bannon: https://github.com/davidbannon/libqt5pa
 
 For Linux on 64-bit PC, you'll need libqt5pas1_2.11-1_amd64.deb 
 
-## Windows notes
-MIDI output uses the shared PortMidi transport layer on Windows and Linux. Windows therefore requires a matching-architecture `portmidi.dll` beside `PSS_Revive.exe`. Build it from the official PortMidi v2.0.7 source with:
+## MIDI backend selection
+
+Open **Settings → MIDI Backend** to choose PortMidi or RtMidi. The selector contains only backends whose shared library loaded successfully. Input and output use the selected backend consistently.
+
+Both input implementations run in a dedicated worker thread. Incoming short messages and complete SysEx frames are queued to the LCL main thread before application callbacks run; GUI controls are never updated directly from a MIDI worker. Large SysEx input is not constrained by the old Windows 65,535-byte buffer.
+
+Use **Refresh MIDI ports** after connecting, disconnecting or reconnecting an interface. The selected input and output are reopened when their names are still present.
+
+### Windows runtime libraries
+
+Build the optional x64 DLLs from the official sources:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\build-portmidi-windows.ps1 -Architecture x64
+powershell -ExecutionPolicy Bypass -File .\scripts\build-rtmidi-windows.ps1 -Architecture x64
 ```
 
-The script places the DLL in `bin\PortMidi\x64`. Copy it beside the application executable for deployment. Use `-Architecture Win32` only for a 32-bit application build.
+Copy `portmidi.dll` and/or `rtmidi.dll` from the respective output folders beside `PSS_Revive.exe`. Use `-Architecture Win32` only for a 32-bit application build. If only one DLL is installed, only that backend appears in Settings.
 
-Windows MIDI input still uses the existing Multimedia System (MMSYSTEM) implementation in this migration step; output is now routed through PortMidi. See [the MIDI backend evaluation](docs/MIDI_BACKEND_EVALUATION.md) for the staged migration plan.
+Linux, macOS and BSD use the system shared-library search path. Missing optional libraries do not prevent the application from starting. See [the MIDI backend notes](docs/MIDI_BACKEND_EVALUATION.md) for implementation details.
