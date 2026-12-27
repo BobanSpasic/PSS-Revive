@@ -89,6 +89,23 @@ begin
   Result := GetProcedureAddress(RtMidiLibrary, AName);
 end;
 
+function IsRtMidi61OrNewer(const AVersion: string): Boolean;
+var
+  P1, P2, Major, Minor: Integer;
+  MinorText: string;
+begin
+  P1 := Pos('.', AVersion);
+  if P1 = 0 then Exit(False);
+  P2 := Pos('.', Copy(AVersion, P1 + 1, MaxInt));
+  if P2 > 0 then
+    MinorText := Copy(AVersion, P1 + 1, P2 - 1)
+  else
+    MinorText := Copy(AVersion, P1 + 1, MaxInt);
+  Major := StrToIntDef(Copy(AVersion, 1, P1 - 1), 0);
+  Minor := StrToIntDef(MinorText, 0);
+  Result := (Major > 6) or ((Major = 6) and (Minor >= 1));
+end;
+
 function LoadRtMidi: Boolean;
 var
   Names: array[0..7] of string;
@@ -149,11 +166,7 @@ begin
   else
   begin
     RtMidiVersionText := StrPas(rtmidi_get_version());
-    RtMidiUsesWrapper61 := (Pos('6.1', RtMidiVersionText) = 1) or
-      (Pos('6.2', RtMidiVersionText) = 1) or
-      (Pos('6.3', RtMidiVersionText) = 1) or
-      (Pos('7.', RtMidiVersionText) = 1) or
-      (Pos('8.', RtMidiVersionText) = 1);
+    RtMidiUsesWrapper61 := IsRtMidi61OrNewer(RtMidiVersionText);
   end;
 end;
 
