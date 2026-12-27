@@ -15,6 +15,7 @@ backend-neutral transport responsibilities:
 - `untPortMIDI`: PortMidi device enumeration and output transport.
 - `untRtMidiOutput`: RtMidi output transport.
 - `untMidiInputThread`: threaded input, SysEx assembly, and event delivery.
+- `PSSMidiTransport`: a backend-neutral output facade with a consistent open, send, close, and error API.
 
 No PortMidi or RtMidi library is statically linked. Install the runtime library
 for the backend you intend to use; the application can check
@@ -80,7 +81,39 @@ transport units.
 
 ## Output example
 
-PortMidi output:
+For most applications, use `TMidiOutputTransport` from `PSSMidiTransport`.
+It presents the same Boolean-returning send API for both backends:
+
+```pascal
+var
+  MidiOut: TMidiOutputTransport;
+  SysEx: TMemoryStream;
+begin
+  MidiOut := TMidiOutputTransport.Create(mibPortMidi); // or mibRtMidi
+  try
+    if MidiOut.Devices.Count = 0 then
+      raise Exception.Create('No MIDI output devices');
+    if not MidiOut.Open(0) then
+      raise Exception.Create(MidiOut.ErrorText);
+    if not MidiOut.SendShort($90, 60, 100) then
+      raise Exception.Create(MidiOut.ErrorText);
+    // SendSysEx accepts one or more concatenated complete F0...F7 frames.
+    SysEx := TMemoryStream.Create;
+    try
+      // Fill SysEx with a complete message before sending it.
+      if not MidiOut.SendSysEx(SysEx) then
+        raise Exception.Create(MidiOut.ErrorText);
+    finally
+      SysEx.Free;
+    end;
+  finally
+    MidiOut.Free; // closes the selected output port
+  end;
+end;
+```
+
+The lower-level backend classes remain available when an application needs
+backend-specific functions. For reference, direct PortMidi output looks like this:
 
 ```pascal
 var
