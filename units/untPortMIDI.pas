@@ -187,7 +187,7 @@ begin
 
   Result := Pm_OpenInput(@FInStream[aDeviceIndex], FInDevice[aDeviceIndex],
     nil, 256, nil, nil);
-  if (Result = pmNoError) or (Result = pmGotData) then
+  if Result = pmNoError then
     FDevices.Objects[aDeviceIndex] := TObject(FInStream[aDeviceIndex])
   else
     FInStream[aDeviceIndex] := nil;
