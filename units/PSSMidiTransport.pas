@@ -5,7 +5,7 @@ unit PSSMidiTransport;
 interface
 
 uses
-  Classes, SysUtils, untMidiInputThread, untPortMIDI, untRtMidiOutput;
+  Classes, SysUtils, untMidiInputThread, untPortMIDI, untPortMidiDyn, untRtMidiOutput;
 
 type
   TMidiTransportBackend = TMidiInputBackend;
