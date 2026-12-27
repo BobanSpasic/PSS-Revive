@@ -90,7 +90,7 @@ begin
 
   Pointer(rtmidi_in_create_default) := Resolve('rtmidi_in_create_default');
   Pointer(rtmidi_in_free) := Resolve('rtmidi_in_free');
-  Pointer(rtmidi_in_get_port_count) := Resolve('rtmidi_in_get_port_count');
+  Pointer(rtmidi_in_get_port_count) := Resolve('rtmidi_get_port_count');
   Pointer(rtmidi_in_get_port_name) := Resolve('rtmidi_get_port_name');
   Pointer(rtmidi_open_port) := Resolve('rtmidi_open_port');
   Pointer(rtmidi_close_port) := Resolve('rtmidi_close_port');
@@ -98,7 +98,7 @@ begin
   Pointer(rtmidi_in_get_message) := Resolve('rtmidi_in_get_message');
   Pointer(rtmidi_out_create_default) := Resolve('rtmidi_out_create_default');
   Pointer(rtmidi_out_free) := Resolve('rtmidi_out_free');
-  Pointer(rtmidi_out_get_port_count) := Resolve('rtmidi_out_get_port_count');
+  Pointer(rtmidi_out_get_port_count) := Resolve('rtmidi_get_port_count');
   Pointer(rtmidi_out_get_port_name) := Resolve('rtmidi_get_port_name');
   Pointer(rtmidi_out_send_message) := Resolve('rtmidi_out_send_message');
 
