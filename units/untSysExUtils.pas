@@ -38,29 +38,71 @@ begin
     Result := Result + Format('%.2x ', [byte(pansichar(aStream.Memory)[i])]);
 end;
 
+function HexNibble(const AChar: AnsiChar): integer;
+begin
+  case AChar of
+    '0'..'9': Result := Ord(AChar) - Ord('0');
+    'A'..'F': Result := Ord(AChar) - Ord('A') + 10;
+  else
+    Result := -1;
+  end;
+end;
+
 function StrToSysExStream(const aString: ansistring;
   const aStream: TMemoryStream): boolean;
-const
-  cHex: ansistring = '123456789ABCDEF';
 var
   lStr: ansistring;
-  i: integer;
-  L: integer;
+  i, HiNibble, LoNibble: integer;
+  TempStream: TMemoryStream;
+  C: AnsiChar;
 begin
-  Result := True;
-  L := length(aString);
-  if not (L mod 2 = 0) // as HEX every byte must be two AnsiChars long, for example '0F'
-  then Result := False
-  else if l < 10  // shortest System Exclusive Message = 5 bytes = 10 hex AnsiChars
-  then Result := False;
+  Result := False;
+  if not Assigned(aStream) then Exit;
 
-  lStr := StringReplace(AnsiUpperCase(aString), ' ', '', [rfReplaceAll]);
-  aStream.Size := Length(lStr) div 2; // ' - 1' removed by BREAKOUTBOX 2009-07-15
-  aStream.Position := 0;
+  // Accept contiguous hex or byte-separated hex. "0x" prefixes are optional.
+  // Build and validate the complete payload before changing the destination.
+  lStr := '';
+  i := 1;
+  while i <= Length(aString) do
+  begin
+    C := UpCase(aString[i]);
+    if (C = ' ') or (C = #9) or (C = #10) or (C = #13) or
+       (C = ',') or (C = ';') then
+      Inc(i)
+    else if (C = '0') and (i < Length(aString)) and
+      (UpCase(aString[i + 1]) = 'X') then
+      Inc(i, 2)
+    else
+    begin
+      if HexNibble(C) < 0 then Exit;
+      lStr := lStr + C;
+      Inc(i);
+    end;
+  end;
 
-  for i := 1 to aStream.Size do
-    pansichar(aStream.Memory)[i - 1] :=
-      ansichar(AnsiPos(lStr[i * 2 - 1], cHex) shl 4 + AnsiPos(lStr[i * 2], cHex));
+  // A SysEx frame has at least five bytes; each byte needs two hex digits.
+  if (Length(lStr) < 10) or ((Length(lStr) mod 2) <> 0) then Exit;
+
+  TempStream := TMemoryStream.Create;
+  try
+    i := 1;
+    while i <= Length(lStr) do
+    begin
+      HiNibble := HexNibble(lStr[i]);
+      LoNibble := HexNibble(lStr[i + 1]);
+      if (HiNibble < 0) or (LoNibble < 0) then Exit;
+      TempStream.WriteByte((HiNibble shl 4) or LoNibble);
+      Inc(i, 2);
+    end;
+
+    aStream.Size := 0;
+    TempStream.Position := 0;
+    aStream.CopyFrom(TempStream, TempStream.Size);
+    aStream.Position := 0;
+    Result := True;
+  finally
+    TempStream.Free;
+  end;
 end;
 
 //ToDo - test these two functions
