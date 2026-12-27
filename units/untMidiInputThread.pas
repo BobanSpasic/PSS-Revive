@@ -98,6 +98,7 @@ begin
   case ABackend of
     mibPortMidi: Result := PortMidiAvailable;
     mibRtMidi: Result := RtMidiAvailable;
+    mibJack: Result := False; // Experimental until JACK server lifecycle is tested.
   else
     Result := RtMidiApiAvailable(RtMidiApiForBackend(ABackend));
   end;
