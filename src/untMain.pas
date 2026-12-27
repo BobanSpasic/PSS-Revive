@@ -367,9 +367,9 @@ begin
       if aStream.Size = 72 then
       begin
         if Assigned(frmMIDILog) then frmMIDILog.InLog(StreamToVCEDHex(aStream));
-        if ContainsPSSx80Voice(aStream, VoiceNr) then
+        if ContainsPSSx80Voice(aStream, VoiceNr) and
+          FEditVoice.Load_VMEM_FromStream(aStream, 0) then
         begin
-          FEditVoice.Load_VMEM_FromStream(aStream, 0);
           FBank.SetVoice(VoiceNr, FEditVoice);
           FBank.SetVoiceName(VoiceNr, 'Received ' + IntToStr(VoiceNr));
           Received := True;
@@ -383,8 +383,8 @@ begin
     // safe here and never run in a PortMidi/RtMidi worker thread.
     if Received then
     begin
-      if VoiceNr = 5 then VoiceToGUI(VoiceNr);
       CurrentBank := VoiceNr;
+      VoiceToGUI(VoiceNr);
       LEDYellow(VoiceNr);
       edSlot01.Text := FBank.GetVoiceName(1);
       edSlot02.Text := FBank.GetVoiceName(2);
@@ -492,14 +492,14 @@ end;
 
 procedure TfrmMain.btRandomizeClick(Sender: TObject);
 var
-  dtSgn, dtVal: byte;
+  dtSgn, dtVal: integer;
 begin
   Randomize;
   LoadingBank := True; //stop Live Preview
   M_MUL.Position := trunc((M_MUL.Max + 1) * Random);
-  dtSgn := trunc(Random);
+  dtSgn := Random(2);
   dtVal := trunc((M_DT1.Max + 1) * Random);
-  if dtSgn > 0 then dtVal := -dtVal;
+  if dtSgn = 1 then dtVal := -dtVal;
   M_DT1.Position := dtVal;
   M_DT2.Position := trunc((M_DT2.Max + 1) * Random);
   M_SIN_TBL.Position := trunc((M_SIN_TBL.Max + 1) * Random);
