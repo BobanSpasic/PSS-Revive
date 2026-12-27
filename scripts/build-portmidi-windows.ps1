@@ -27,7 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw "PortMidi CMake configuration failed." }
 cmake --build $buildDir --config Release --target portmidi
 if ($LASTEXITCODE -ne 0) { throw "PortMidi build failed." }
 
-$dllPath = Join-Path $buildDir "portmidi.dll"
+$dllPath = Join-Path (Join-Path $buildDir "Release") "portmidi.dll"
 if (-not (Test-Path $dllPath)) { throw "Expected PortMidi DLL was not produced: $dllPath" }
 Copy-Item -Force $dllPath (Join-Path $OutputDirectory "portmidi.dll")
 Write-Host "PortMidi DLL copied to $OutputDirectory"
