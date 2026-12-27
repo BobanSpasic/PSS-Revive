@@ -7,6 +7,9 @@ uses
   Classes, SysUtils, untPortMidiDyn, untPortMIDI, untRtMidiAPI,
   untRtMidiOutput, untMidiInputThread;
 
+var
+  Reader: TMidiInputReader;
+
 begin
   WriteLn('PortMidi available: ', PortMidiAvailable);
   WriteLn('RtMidi available: ', RtMidiAvailable);
@@ -20,5 +23,27 @@ begin
     WriteLn(StdErr, 'RtMidi runtime was not detected.');
     Halt(3);
   end;
-  WriteLn('Both MIDI runtimes detected; threaded input units initialized.');
+  Reader := TMidiInputReader.Create(mibPortMidi, 0, -1, nil, nil, nil);
+  try
+    if Reader.StartAndWait then
+    begin
+      WriteLn(StdErr, 'PortMidi unexpectedly opened an invalid input device.');
+      Halt(4);
+    end;
+  finally
+    Reader.Free;
+  end;
+
+  Reader := TMidiInputReader.Create(mibRtMidi, -1, -1, nil, nil, nil);
+  try
+    if Reader.StartAndWait then
+    begin
+      WriteLn(StdErr, 'RtMidi unexpectedly opened an invalid input device.');
+      Halt(5);
+    end;
+  finally
+    Reader.Free;
+  end;
+
+  WriteLn('Both MIDI runtimes loaded; threaded input startup/shutdown checks passed.');
 end.
