@@ -606,9 +606,13 @@ begin
       if (D <> nil) and (D^.Ptr <> nil) and D^.Ok then
       begin
         N := rtmidi_in_get_port_count(D);
-        if D^.Ok then
+        if D^.Ok and (N > 0) then
           for I := 0 to N - 1 do
-            cbMidiIn.Items.Add(RtMidiPortName(D, I));
+            try
+              cbMidiIn.Items.Add(RtMidiPortName(D, I));
+            except
+              on E: Exception do frmMIDILog.InLog('RtMidi port enumeration: ' + E.Message);
+            end;
       end;
     finally
       if D <> nil then rtmidi_in_free(D);
