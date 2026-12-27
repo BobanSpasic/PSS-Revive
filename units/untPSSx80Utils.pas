@@ -90,7 +90,8 @@ begin
     h3 := dmp.ReadByte;     // $00
     h4 := dmp.ReadByte;
     h5 := dmp.ReadByte;     // Bank, zero-based
-    if (h0 = $F0) and (h1 = $43) and (h2 = $76) and (h3 = $00) and (h4 = $00) then
+    if (h0 = $F0) and (h1 = $43) and (h2 = $76) and (h3 = $00) and
+      (h4 = $00) and (h5 <= 4) then
     begin
       Result := True;
       VoiceNr := h5 + 1;
