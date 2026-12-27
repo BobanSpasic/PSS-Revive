@@ -13,6 +13,7 @@ on:
       - "units/untRtMidiAPI.pas"
       - "units/untRtMidiOutput.pas"
       - "units/untMidiInputThread.pas"
+      - "units/PSSMidiTransport.pas"
       - "tests/test_portmidi_transport.lpr"
       - "tests/test_midi_backend_compile.lpr"
       - "tests/midi_monitor.lpr"
