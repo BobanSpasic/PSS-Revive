@@ -3,7 +3,7 @@ program test_portmidi_transport;
 {$mode objfpc}{$H+}
 
 uses
-  Classes, SysUtils, untPortMIDI, untPortMidiDyn;
+  Classes, SysUtils, untPortMIDI, untPortMidiDyn, untMidiInputThread;
 
 procedure Check(const ACondition: boolean; const AMessage: string);
 begin
@@ -27,6 +27,21 @@ var
   Stream: TMemoryStream;
   I: integer;
 begin
+  Check(RtMidiApiForBackend(mibRtMidi) = 0,
+    'automatic RtMidi backend uses unspecified API');
+  Check(RtMidiApiForBackend(mibCoreMidi) = 1,
+    'CoreMIDI maps to RtMidi API 1');
+  Check(RtMidiApiForBackend(mibAlsa) = 2,
+    'ALSA maps to RtMidi API 2');
+  Check(RtMidiApiForBackend(mibJack) = 3,
+    'JACK maps to RtMidi API 3');
+  Check(MidiBackendFromName('CoreMIDI') = mibCoreMidi,
+    'CoreMIDI backend name round-trips');
+  Check(MidiBackendFromName('ALSA Sequencer') = mibAlsa,
+    'ALSA backend name round-trips');
+  Check(MidiBackendFromName('JACK MIDI') = mibJack,
+    'JACK backend name round-trips');
+
   Stream := TMemoryStream.Create;
   try
     Check(IsValidMidiShortMessage($90, 60, 100),
