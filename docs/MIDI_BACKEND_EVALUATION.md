@@ -126,9 +126,10 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 
 ### RtMidi input
 
-- Uses the upstream RtMidi C API and its message queue from a dedicated worker thread.
-- Queries the next message size before allocating the receive buffer, so long SysEx messages are not truncated to a fixed buffer size.
-- The RtMidi wrapper is created, used and freed by the same worker thread, respecting the C wrapper's per-device error-state/thread-affinity contract.
+- Uses the upstream RtMidi C API callback. RtMidi delivers each complete MIDI message on its native input thread, including the exact message length.
+- No fixed receive buffer is used, so large SysEx messages are copied at their actual size before the callback returns.
+- The application-owned worker thread creates, opens, cancels and frees the RtMidi wrapper. The RtMidi callback thread only copies the supplied message and places it on the application's thread-safe event queue; it never calls the C API wrapper.
+- Supports the C wrapper layouts used by RtMidi 6.0 and 6.1+ and checks the compiled platform APIs before offering the backend.
 
 ### RtMidi output
 
