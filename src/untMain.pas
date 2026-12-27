@@ -1310,7 +1310,7 @@ begin
       end
       else
         PopUp('Bank sending failed!' + #13 + 'Error message:' +
-          #13 + Pm_GetErrorText(err), PopUpDuration);
+          #13 + MidiErrorText(err), PopUpDuration);
     finally
       bankStream.Free;
     end;
