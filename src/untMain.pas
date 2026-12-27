@@ -518,9 +518,15 @@ var
   begin
     {$IFDEF WINDOWS}
     if not QueryPerformanceFrequency(Frequency) or (Frequency <= 0) then
-      Exit(GetTickCount64 * 1000);
+    begin
+      Result := GetTickCount64 * 1000;
+      Exit;
+    end;
     if not QueryPerformanceCounter(Counter) then
-      Exit(GetTickCount64 * 1000);
+    begin
+      Result := GetTickCount64 * 1000;
+      Exit;
+    end;
     Result := (QWord(Counter) div QWord(Frequency)) * 1000000 +
       ((QWord(Counter) mod QWord(Frequency)) * 1000000) div
       QWord(Frequency);
