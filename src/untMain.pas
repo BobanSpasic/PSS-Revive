@@ -261,7 +261,7 @@ type
     procedure LEDYellow(aVoiceNr: integer);
 
   private
-    FCriticalSection: TCriticalSection;
+    FCriticalSection: SyncObjs.TCriticalSection;
     FMidiReader: TMidiInputReader;
     FMidiDevices: TMidiDeviceEnumerator;
     FMidiOutput: TMidiOutputTransport;
@@ -476,14 +476,14 @@ begin
     Divider.AddXY(0, M_off - 2);
     Divider.AddXY(PlotWidth, M_off - 2);
 
-    BuildEnvelope(ModulatorRR, M_AR.Position, M_D1R.Position,
-      M_D2R.Position, M_D1L.Position, M_RR.Position, M_off);
-    BuildEnvelope(ModulatorSRR, M_AR.Position, M_D1R.Position,
-      M_D2R.Position, M_D1L.Position, M_SRR.Position, M_off);
-    BuildEnvelope(CarrierRR, C_AR.Position, C_D1R.Position,
-      C_D2R.Position, C_D1L.Position, C_RR.Position, C_off);
-    BuildEnvelope(CarrierSRR, C_AR.Position, C_D1R.Position,
-      C_D2R.Position, C_D1L.Position, C_SRR.Position, C_off);
+    BuildEnvelope(ModulatorRR, Trunc(M_AR.Position), Trunc(M_D1R.Position),
+      Trunc(M_D2R.Position), Trunc(M_D1L.Position), Trunc(M_RR.Position), M_off);
+    BuildEnvelope(ModulatorSRR, Trunc(M_AR.Position), Trunc(M_D1R.Position),
+      Trunc(M_D2R.Position), Trunc(M_D1L.Position), Trunc(M_SRR.Position), M_off);
+    BuildEnvelope(CarrierRR, Trunc(C_AR.Position), Trunc(C_D1R.Position),
+      Trunc(C_D2R.Position), Trunc(C_D1L.Position), Trunc(C_RR.Position), C_off);
+    BuildEnvelope(CarrierSRR, Trunc(C_AR.Position), Trunc(C_D1R.Position),
+      Trunc(C_D2R.Position), Trunc(C_D1L.Position), Trunc(C_SRR.Position), C_off);
   end;
 end;
 
@@ -640,13 +640,15 @@ var
   end;
 
   procedure Measure(const AName: string; APasses, AMode: Integer);
+  var
+    SampleIndex, PassIndex, SortIndex, CompareIndex: Integer;
   begin
     Total := 0;
     Worst := 0;
-    for I := 1 to SampleCount do
+    for SampleIndex := 1 to SampleCount do
     begin
       T0 := BenchmarkTimestamp;
-      for J := 1 to APasses do
+      for PassIndex := 1 to APasses do
         case AMode of
           0: RunPanelPass;
           1: RunSliderPass;
@@ -656,19 +658,19 @@ var
         end;
       Elapsed := BenchmarkTimestamp - T0;
       Inc(Total, Elapsed);
-      SampleTimes[I] := Elapsed;
+      SampleTimes[SampleIndex] := Elapsed;
       if Elapsed > Worst then Worst := Elapsed;
-      Log.Add(Format('%s sample %d: %d us', [AName, I, Elapsed]));
+      Log.Add(Format('%s sample %d: %d us', [AName, SampleIndex, Elapsed]));
       Application.ProcessMessages;
     end;
     // Sort the small sample set to report a median and a useful tail value.
-    for I := 1 to SampleCount - 1 do
-      for J := I + 1 to SampleCount do
-        if SampleTimes[J] < SampleTimes[I] then
+    for SortIndex := 1 to SampleCount - 1 do
+      for CompareIndex := SortIndex + 1 to SampleCount do
+        if SampleTimes[CompareIndex] < SampleTimes[SortIndex] then
         begin
-          Elapsed := SampleTimes[I];
-          SampleTimes[I] := SampleTimes[J];
-          SampleTimes[J] := Elapsed;
+          Elapsed := SampleTimes[SortIndex];
+          SampleTimes[SortIndex] := SampleTimes[CompareIndex];
+          SampleTimes[CompareIndex] := Elapsed;
         end;
     MedianTime := SampleTimes[(SampleCount + 1) div 2];
     P95Index := Ceil(SampleCount * 0.95);
@@ -1200,7 +1202,7 @@ var
   i: integer;
   ini: TMiniINIFile;
 begin
-  FCriticalSection := TCriticalSection.Create;
+  FCriticalSection := SyncObjs.TCriticalSection.Create;
   CurrentBank := 1;
   LoadingBank := False;
   frmMain.FormStyle := fsNormal;
