@@ -193,35 +193,19 @@ begin
 end;
 
 procedure TMidiMonitorForm.RefreshBackends;
+var
+  B: TMidiInputBackend;
 begin
   FBackendBox.Items.Clear;
-  {$IFDEF WINDOWS}
-  if PortMidiAvailable then
-    FBackendBox.Items.Add('Windows Multimedia (PortMidi)');
-  {$ELSE}
-  if PortMidiAvailable then
-    FBackendBox.Items.Add('PortMidi');
-  {$ENDIF}
-  if RtMidiAvailable then
-    {$IFDEF WINDOWS}
-    FBackendBox.Items.Add('RtMidi / Windows Multimedia (' + RtMidiVersion + ')');
-  {$ELSE}
-    FBackendBox.Items.Add('RtMidi (' + RtMidiVersion + ')');
-  {$ENDIF}
+  for B := Low(TMidiInputBackend) to High(TMidiInputBackend) do
+    if MidiBackendAvailable(B) then
+      FBackendBox.Items.Add(MidiBackendDisplayName(B));
   if FBackendBox.Items.Count > 0 then FBackendBox.ItemIndex := 0;
 end;
 
 function TMidiMonitorForm.SelectedBackend: TMidiInputBackend;
 begin
-  {$IFDEF WINDOWS}
-  if (FBackendBox.ItemIndex = 0) and PortMidiAvailable then
-    Exit(mibPortMidi);
-  if (FBackendBox.Text <> '') and (Pos('RtMidi', FBackendBox.Text) = 1) then
-    Exit(mibRtMidi);
-  {$ELSE}
-  if (FBackendBox.Text = 'PortMidi') then Exit(mibPortMidi);
-  {$ENDIF}
-  Result := mibRtMidi;
+  Result := MidiBackendFromName(FBackendBox.Text);
 end;
 
 procedure TMidiMonitorForm.BackendChanged(Sender: TObject);
@@ -253,9 +237,9 @@ begin
     FInputBox.Items.Assign(MidiInput.Devices);
     FOutputBox.Items.Assign(MidiOutput.Devices);
   end
-  else if RtMidiAvailable then
+  else if MidiBackendAvailable(FBackend) then
   begin
-    D := rtmidi_in_create_default();
+    D := RtMidiCreateInputForApi(RtMidiApiForBackend(FBackend));
     try
       if (D <> nil) and (D^.Ptr <> nil) and RtMidiDeviceOK(D) then
       begin
@@ -267,7 +251,7 @@ begin
     finally
       if D <> nil then rtmidi_in_free(D);
     end;
-    FOutput := TMidiOutputTransport.Create(mibRtMidi);
+    FOutput := TMidiOutputTransport.Create(FBackend);
     FOutputBox.Items.Assign(FOutput.Devices);
     FreeAndNil(FOutput);
   end;
