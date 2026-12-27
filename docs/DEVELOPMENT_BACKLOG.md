@@ -49,8 +49,8 @@ Priority: Critical / High. Address these before release packaging.
 
 | ID | Priority | Status | Task |
 |---|---|---|---|
-| B-01 | High | Open | Bound the MIDI input event queue and unfinished SysEx buffer. Add configurable maximum SysEx size, overflow handling/reporting, and protection against endless incomplete SysEx streams. |
-| B-02 | High | Open | Validate MIDI status and data-byte ranges in the shared output transport, not only in the monitor. Reject reserved/invalid statuses and malformed message lengths. |
+| B-01 | High | Needs verification | Bound the MIDI input event queue and unfinished SysEx buffer. Add configurable maximum SysEx size, overflow handling/reporting, and protection against endless incomplete SysEx streams. |
+| B-02 | High | Needs verification | Validate MIDI status and data-byte ranges in the shared output transport, not only in the monitor. Reject reserved/invalid statuses and malformed message lengths. |
 | B-03 | High | Open | Review input reader lifecycle and cleanup under exceptions, device removal, startup timeout, and stop-during-callback conditions. Ensure callbacks cannot access a destroyed reader. |
 | B-04 | Medium | Open | Improve MIDI error classification: distinguish open failure, disconnection, read failure, malformed SysEx, and queue overflow. |
 | B-05 | Medium | Open | Preserve selected input/output device across refresh using backend identity/name where possible rather than relying only on list indices. |
@@ -65,7 +65,7 @@ Priority: Critical / High. Address these before release packaging.
 |---|---|---|---|
 | C-01 | High | Needs verification | Parameterize the SQL in `GUIGridRefreshFiltered`; current filter text is concatenated into a LIKE expression and can break on quotes or SQL syntax. |
 | C-02 | High | Needs verification | Parameterize the ID in `DeleteVoice`; do not concatenate user/data values into SQL. |
-| C-03 | Medium | In progress | Add exception-safe transaction handling and `try/finally` cleanup to database methods, including stream allocation in `Commit`. |
+| C-03 | Medium | Needs verification | Add exception-safe transaction handling and `try/finally` cleanup to database methods, including stream allocation in `Commit`. |
 | C-04 | Medium | Needs verification | Make `Vacuum` exception-safe: restore the previous connection state in a finally block and remove the busy-wait loop. |
 | C-05 | Medium | Needs verification | Review dynamic table-name use in `CleanTable`; allow only a fixed whitelist of known table names. |
 | C-06 | Medium | Open | Add tests for duplicate voice IDs/names, overwrite cancellation, empty BLOBs, missing database, and failed database operations. |
@@ -202,6 +202,23 @@ Verification status:
 - No real hardware test or known-good PSS-x80 bank fixture comparison has been performed.
 - A-09 is only partially implemented: checksum validation on incoming frames and complete rejection of malformed concatenated SysEx still need to be added.
 - C-03 remains in progress because AddVoice, grid refresh, GetVoiceList, and other DB methods still need consistent rollback/resource cleanup.
+
+## 2026-12-27 — Third implementation batch
+
+Further commits on `midi-transport-rtmidi-evaluation`:
+
+- B-02: Added shared `IsValidMidiShortMessage` validation for channel voice, system-common, and real-time statuses. Rejects invalid data bytes, SysEx framing bytes passed as short messages, and reserved/undefined status bytes. Applied validation at the transport facade, PortMidi output wrapper, and RtMidi output wrapper. Added test cases. Commits: `e6a745949b198b83b4f5f822972eb6adf99ea2cf`, `ca4290bcf5c70fff58221fb6e12a5eba6a8e7722`, `89dc385f1295371f4341e6c123e91e708be75ce5`, `73e7b8b56731cbfb0f414a3d8ce1ddb224940ef9`.
+- B-01: Bounded the pending MIDI event queue (4096 events), queued SysEx memory (16 MiB), and individual SysEx messages (1 MiB). Queue overflow is reported to the GUI; oversized, malformed, nested, and stalled SysEx messages are discarded with an error. Added a 30-second timeout checked by the PortMidi polling loop as well as on subsequent incoming bytes. Commits: `cb9864ecdce1d4c031f5ffa1f56a456a367a5ffe`, `a70b8b95c3dc8d8188c4ada3e511d26c584f16ec`.
+- C-03: Extended exception-safe transaction handling to table creation, AddVoice, GetVoice, DeleteVoice, grid refresh, Commit, GetVoiceCount, GetVoiceList, and CleanTable; corrected SQL proxy destructor order. Commit: `c3c95901235466b530ad257db6367d183adced7d`.
+- A-08/A-10: Atomic five-voice bank load and public accessor bounds/nil checks remain in the previous batch; callers now handle load failure without modifying displayed bank names. No additional changes in this batch.
+
+Verification status:
+- The new MIDI short-message tests and data-integrity tests are committed and referenced by the Linux Pascal CI workflow.
+- GitHub Actions still reports no visible workflow run for the tested commit SHAs, and no combined commit statuses were returned. Treat all code as uncompiled until CI can be run.
+- No local FPC/Lazarus compiler or physical MIDI hardware is available in this environment.
+- B-01 still needs stress tests for queue saturation, SysEx timeout, and callback shutdown races.
+- B-02 still needs backend-level tests using both PortMidi and RtMidi on actual output devices.
+- C-03 still needs a database integration test and Lazarus compile verification.
 
 # How to continue
 
