@@ -63,6 +63,7 @@ type
 function MidiInput: TMidiInput;
 function MidiOutput: TMidiOutput;
 function MidiErrorText(const AError: PmError): string;
+function ValidateSysExStream(const AStream: TMemoryStream): PmError;
 
 implementation
 
@@ -93,6 +94,38 @@ begin
     Result := StrPas(P)
   else
     Result := 'Unknown PortMidi error (' + IntToStr(AError) + ')';
+end;
+
+function ValidateSysExStream(const AStream: TMemoryStream): PmError;
+var
+  Data: PByte;
+  DataSize, Offset: PtrInt;
+begin
+  if AStream = nil then
+    Exit(pmBadPtr);
+  DataSize := AStream.Size;
+  if DataSize <= 0 then
+    Exit(pmBadData);
+  Data := PByte(AStream.Memory);
+
+  // A bank dump is a concatenation of complete F0...F7 messages.
+  Offset := 0;
+  while Offset < DataSize do
+  begin
+    if Data[Offset] <> $F0 then
+      Exit(pmBadData);
+    Inc(Offset);
+    while (Offset < DataSize) and (Data[Offset] <> $F7) do
+    begin
+      if (Data[Offset] > $7F) or (Data[Offset] = $F0) then
+        Exit(pmBadData);
+      Inc(Offset);
+    end;
+    if Offset >= DataSize then
+      Exit(pmBadData);
+    Inc(Offset);
+  end;
+  Result := pmNoError;
 end;
 
 constructor TMidiDevices.Create;
@@ -224,38 +257,19 @@ function TMidiOutput.SendSysEx(const aDeviceIndex: integer;
   const aStream: TMemoryStream): PmError;
 var
   Data: PByte;
-  DataSize: PtrInt;
-  Offset, MessageStart: PtrInt;
+  DataSize, Offset, MessageStart: PtrInt;
 begin
   if (aDeviceIndex < 0) or (aDeviceIndex >= Length(FOutStream)) then
     Exit(pmInvalidDeviceId);
   if FOutStream[aDeviceIndex] = nil then
     Exit(pmInvalidDeviceId);
-  if aStream = nil then
-    Exit(pmBadPtr);
-  DataSize := aStream.Size;
-  if DataSize <= 0 then
-    Exit(pmBadData);
-  Data := PByte(aStream.Memory);
 
-  // Validate the complete concatenated stream before transmitting anything.
-  // PSS banks contain five independent F0...F7 messages, not one long frame.
-  Offset := 0;
-  while Offset < DataSize do
-  begin
-    if Data[Offset] <> $F0 then
-      Exit(pmBadData);
-    Inc(Offset);
-    while (Offset < DataSize) and (Data[Offset] <> $F7) do
-    begin
-      if (Data[Offset] > $7F) or (Data[Offset] = $F0) then
-        Exit(pmBadData);
-      Inc(Offset);
-    end;
-    if Offset >= DataSize then
-      Exit(pmBadData);
-    Inc(Offset); // include F7
-  end;
+  Result := ValidateSysExStream(aStream);
+  if Result <> pmNoError then
+    Exit;
+
+  DataSize := aStream.Size;
+  Data := PByte(aStream.Memory);
 
   // PortMidi's Pm_WriteSysEx sends one message per call. Split concatenated
   // bank dumps at F7 while preserving the exact original bytes.
@@ -266,7 +280,7 @@ begin
     MessageStart := Offset;
     while (Offset < DataSize) and (Data[Offset] <> $F7) do
       Inc(Offset);
-    Inc(Offset); // include F7
+    Inc(Offset);
     Result := Pm_WriteSysEx(FOutStream[aDeviceIndex], 0,
       PChar(@Data[MessageStart]));
     if Result <> pmNoError then
