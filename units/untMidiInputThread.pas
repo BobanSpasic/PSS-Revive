@@ -40,6 +40,7 @@ type
     FErrorText: string;
     FPortStream: TPortMidiStream;
     FRtDevice: TRtMidiHandle;
+    FRtOpened: Boolean;
     FSysExStream: TMemoryStream;
     FQueueLock: TCriticalSection;
     FPending: TList;
@@ -92,6 +93,7 @@ begin
   FPending := TList.Create;
   FPortStream := nil;
   FRtDevice := nil;
+  FRtOpened := False;
   FSysExStream := nil;
 end;
 
@@ -384,66 +386,73 @@ var
   Delta: Double;
   PortName: string;
 begin
+  FRtDevice := nil;
   FRtDevice := rtmidi_in_create_default();
-  if not RtMidiCheck(FRtDevice, 'Create RtMidi input') then
-  begin
-    SetOpenResult(False, RtMidiErrorText(FRtDevice));
-    Exit;
-  end;
-  PortCount := rtmidi_in_get_port_count(FRtDevice);
-  if not FRtDevice^.Ok then
-  begin
-    SetOpenResult(False, RtMidiErrorText(FRtDevice));
-    Exit;
-  end;
-  if Cardinal(FDeviceIndex) >= PortCount then
-  begin
-    SetOpenResult(False, 'RtMidi input device index is no longer available');
-    Exit;
-  end;
-  PortName := 'PSS-Revive Input';
-  rtmidi_open_port(FRtDevice, FDeviceIndex, PChar(PortName));
-  if not FRtDevice^.Ok then
-  begin
-    SetOpenResult(False, RtMidiErrorText(FRtDevice));
-    Exit;
-  end;
-  rtmidi_in_ignore_types(FRtDevice, False, False, False);
-  SetOpenResult(True, '');
+  try
+    if (FRtDevice = nil) or (FRtDevice^.Ptr = nil) or (not FRtDevice^.Ok) then
+    begin
+      SetOpenResult(False, RtMidiErrorText(FRtDevice));
+      Exit;
+    end;
 
-  while not Terminated do
-  begin
-    MsgSize := 0;
-    Delta := rtmidi_in_get_message(FRtDevice, nil, @MsgSize);
+    PortCount := rtmidi_in_get_port_count(FRtDevice);
     if not FRtDevice^.Ok then
     begin
-      FErrorText := RtMidiErrorText(FRtDevice);
-      QueueError(FErrorText);
-      Break;
+      SetOpenResult(False, RtMidiErrorText(FRtDevice));
+      Exit;
     end;
-    if MsgSize = 0 then
+    if Cardinal(FDeviceIndex) >= PortCount then
     begin
-      Sleep(1);
-      Continue;
+      SetOpenResult(False, 'RtMidi input device index is no longer available');
+      Exit;
     end;
-    SetLength(Buffer, MsgSize);
-    MsgSize := Length(Buffer);
-    Delta := rtmidi_in_get_message(FRtDevice, @Buffer[0], @MsgSize);
-    if (Delta < 0) or (not FRtDevice^.Ok) then
-    begin
-      FErrorText := RtMidiErrorText(FRtDevice);
-      QueueError(FErrorText);
-      Break;
-    end;
-    SetLength(Buffer, MsgSize);
-    ProcessRtMessage(Buffer);
-  end;
 
-  if FRtDevice <> nil then
-  begin
-    rtmidi_close_port(FRtDevice);
-    rtmidi_in_free(FRtDevice);
-    FRtDevice := nil;
+    PortName := 'PSS-Revive Input';
+    rtmidi_open_port(FRtDevice, FDeviceIndex, PChar(PortName));
+    if not FRtDevice^.Ok then
+    begin
+      SetOpenResult(False, RtMidiErrorText(FRtDevice));
+      Exit;
+    end;
+    FRtOpened := True;
+    rtmidi_in_ignore_types(FRtDevice, False, False, False);
+    SetOpenResult(True, '');
+
+    while not Terminated do
+    begin
+      MsgSize := 0;
+      Delta := rtmidi_in_get_message(FRtDevice, nil, @MsgSize);
+      if not FRtDevice^.Ok then
+      begin
+        FErrorText := RtMidiErrorText(FRtDevice);
+        QueueError(FErrorText);
+        Break;
+      end;
+      if MsgSize = 0 then
+      begin
+        Sleep(1);
+        Continue;
+      end;
+      SetLength(Buffer, MsgSize);
+      MsgSize := Length(Buffer);
+      Delta := rtmidi_in_get_message(FRtDevice, @Buffer[0], @MsgSize);
+      if (Delta < 0) or (not FRtDevice^.Ok) then
+      begin
+        FErrorText := RtMidiErrorText(FRtDevice);
+        QueueError(FErrorText);
+        Break;
+      end;
+      SetLength(Buffer, MsgSize);
+      ProcessRtMessage(Buffer);
+    end;
+  finally
+    if FRtDevice <> nil then
+    begin
+      if FRtOpened then rtmidi_close_port(FRtDevice);
+      rtmidi_in_free(FRtDevice);
+      FRtDevice := nil;
+      FRtOpened := False;
+    end;
   end;
 end;
 
