@@ -5,12 +5,15 @@ program test_midi_backend_compile;
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
   Classes, SysUtils, untPortMidiDyn, untPortMIDI, untRtMidiAPI,
-  untRtMidiOutput, untMidiInputThread, PSSMidiTransport;
+  untRtMidiOutput, untMidiInputThread, untMidiDeviceEnumerator,
+  PSSMidiTransport;
 
 var
   Reader: TMidiInputReader;
   RtOutput: TRtMidiOutput;
   UnifiedOutput: TMidiOutputTransport;
+  Devices: TMidiDeviceEnumerator;
+  Backend: TMidiInputBackend;
 
 begin
   WriteLn('PortMidi available: ', PortMidiAvailable);
@@ -67,6 +70,38 @@ begin
   finally
     Reader.Free;
   end;
+
+  for Backend := mibCoreMidi to mibJack do
+    if MidiBackendAvailable(Backend) then
+    begin
+      Devices := TMidiDeviceEnumerator.Create(Backend);
+      try
+        WriteLn(MidiBackendDisplayName(Backend), ' input ports: ',
+          Devices.Inputs.Count);
+      finally
+        Devices.Free;
+      end;
+
+      UnifiedOutput := TMidiOutputTransport.Create(Backend);
+      try
+        WriteLn(MidiBackendDisplayName(Backend), ' output ports: ',
+          UnifiedOutput.Devices.Count);
+      finally
+        UnifiedOutput.Free;
+      end;
+
+      Reader := TMidiInputReader.Create(Backend, -1, -1, nil, nil, nil);
+      try
+        if Reader.StartAndWait then
+        begin
+          WriteLn(StdErr, MidiBackendDisplayName(Backend),
+            ' unexpectedly opened an invalid input device.');
+          Halt(6);
+        end;
+      finally
+        Reader.Free;
+      end;
+    end;
 
   WriteLn('Both MIDI runtimes loaded; threaded input startup/shutdown checks passed.');
 end.
