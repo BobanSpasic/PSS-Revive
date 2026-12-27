@@ -30,6 +30,11 @@ type
     MidiTime, MidiSense: Boolean); cdecl;
   TRtMidiGetMessage = function(Device: TRtMidiHandle; MessageData: PByte;
     MessageSize: PSizeUInt): Double; cdecl;
+  TRtMidiCCallback = procedure(TimeStamp: Double; MessageData: PByte;
+    MessageSize: SizeUInt; UserData: Pointer); cdecl;
+  TRtMidiSetCallback = procedure(Device: TRtMidiHandle;
+    Callback: TRtMidiCCallback; UserData: Pointer); cdecl;
+  TRtMidiCancelCallback = procedure(Device: TRtMidiHandle); cdecl;
   TRtMidiSendMessage = function(Device: TRtMidiHandle; MessageData: PByte;
     MessageLength: LongInt): LongInt; cdecl;
   TRtMidiGetCompiledApi = function(Apis: PLongInt; ApiCount: Cardinal): LongInt; cdecl;
@@ -43,6 +48,8 @@ var
   rtmidi_close_port: TRtMidiClosePort = nil;
   rtmidi_in_ignore_types: TRtMidiIgnoreTypes = nil;
   rtmidi_in_get_message: TRtMidiGetMessage = nil;
+  rtmidi_in_set_callback: TRtMidiSetCallback = nil;
+  rtmidi_in_cancel_callback: TRtMidiCancelCallback = nil;
   rtmidi_out_create_default: TRtMidiCreateDefault = nil;
   rtmidi_out_free: TRtMidiFree = nil;
   rtmidi_out_get_port_count: TRtMidiPortCount = nil;
@@ -98,6 +105,8 @@ begin
   Pointer(rtmidi_close_port) := Resolve('rtmidi_close_port');
   Pointer(rtmidi_in_ignore_types) := Resolve('rtmidi_in_ignore_types');
   Pointer(rtmidi_in_get_message) := Resolve('rtmidi_in_get_message');
+  Pointer(rtmidi_in_set_callback) := Resolve('rtmidi_in_set_callback');
+  Pointer(rtmidi_in_cancel_callback) := Resolve('rtmidi_in_cancel_callback');
   Pointer(rtmidi_out_create_default) := Resolve('rtmidi_out_create_default');
   Pointer(rtmidi_out_free) := Resolve('rtmidi_out_free');
   Pointer(rtmidi_out_get_port_count) := Resolve('rtmidi_get_port_count');
@@ -109,6 +118,7 @@ begin
     Assigned(rtmidi_in_get_port_count) and Assigned(rtmidi_in_get_port_name) and
     Assigned(rtmidi_open_port) and Assigned(rtmidi_close_port) and
     Assigned(rtmidi_in_ignore_types) and Assigned(rtmidi_in_get_message) and
+    Assigned(rtmidi_in_set_callback) and Assigned(rtmidi_in_cancel_callback) and
     Assigned(rtmidi_out_create_default) and Assigned(rtmidi_out_free) and
     Assigned(rtmidi_out_get_port_count) and Assigned(rtmidi_out_get_port_name) and
     Assigned(rtmidi_out_send_message) and Assigned(rtmidi_get_compiled_api);
