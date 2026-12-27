@@ -402,30 +402,6 @@ object frmMain: TfrmMain
         OnChange = cbMidiOutChange
         TabOrder = 1
       end
-      object seFontSize: TSpinEdit
-        AnchorSideRight.Control = cbMidiIn
-        AnchorSideRight.Side = asrBottom
-        Left = 310
-        Height = 25
-        Top = 200
-        Width = 50
-        Anchors = [akTop, akRight]
-        OnChange = seFontSizeChange
-        TabOrder = 2
-      end
-      object lbFontSize: TLabel
-        AnchorSideTop.Control = seFontSize
-        AnchorSideTop.Side = asrCenter
-        AnchorSideRight.Control = seFontSize
-        Left = 230
-        Height = 14
-        Top = 205
-        Width = 70
-        Anchors = [akTop, akRight]
-        BorderSpacing.Right = 10
-        Caption = 'Font Size:'
-        ParentColor = False
-      end
       object btDeleteVoiceDB: TButton
         AnchorSideLeft.Control = cbMidiIn
         AnchorSideRight.Side = asrBottom
