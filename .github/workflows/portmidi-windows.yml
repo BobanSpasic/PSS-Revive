@@ -7,6 +7,7 @@ on:
       - midi-transport-rtmidi-evaluation
     paths:
       - "scripts/build-portmidi-windows.ps1"
+      - "scripts/build-rtmidi-windows.ps1"
       - "units/untPortMIDI.pas"
       - "units/untPortMidiDyn.pas"
       - "units/untRtMidiAPI.pas"
@@ -28,7 +29,7 @@ jobs:
       - name: Install Free Pascal and PortMidi development library
         run: |
           sudo apt-get update
-          sudo apt-get install -y fp-compiler libportmidi-dev
+          sudo apt-get install -y fp-compiler libportmidi-dev librtmidi-dev
 
       - name: Compile and run transport validation tests
         run: |
@@ -54,5 +55,18 @@ jobs:
         with:
           name: portmidi-windows-x86_64
           path: staging/portmidi.dll
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Build official RtMidi 6.1 x64 DLL
+        shell: pwsh
+        run: |
+          ./scripts/build-rtmidi-windows.ps1 -Architecture x64 -OutputDirectory ./staging-rtmidi
+
+      - name: Publish RtMidi runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtmidi-windows-x86_64
+          path: staging-rtmidi/rtmidi.dll
           if-no-files-found: error
           retention-days: 30
