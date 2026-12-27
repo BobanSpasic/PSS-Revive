@@ -495,8 +495,12 @@ const
   SliderPasses = 10;
   ControlPasses = 10;
   GraphPasses = 20;
+  SliderChangePasses = 3;
 var
   Log: TStringList;
+  SliderControls: array of TECSlider;
+  SavedPositions: array of Integer;
+  PreviousLoadingBank: Boolean;
   SampleTimes: array[1..SampleCount] of QWord;
   MedianTime, P95Time: QWord;
   P95Index: Integer;
@@ -556,6 +560,51 @@ var
     end;
   end;
 
+  procedure RunSliderChangePass;
+  var
+    K: Integer;
+    OldLoadingBank: Boolean;
+  begin
+    OldLoadingBank := LoadingBank;
+    LoadingBank := True; // Keep synthetic changes local; never transmit MIDI.
+    BeginEditorUpdate;
+    try
+      for K := 0 to Length(SliderControls) - 1 do
+        if SliderControls[K].Position >= SliderControls[K].Max then
+          SliderControls[K].Position := SliderControls[K].Min
+        else
+          SliderControls[K].Position := SliderControls[K].Position + 1;
+      RequestGraphRefresh;
+    finally
+      try
+        EndEditorUpdate;
+      finally
+        LoadingBank := OldLoadingBank;
+      end;
+    end;
+  end;
+
+  procedure RestoreSliderValues;
+  var
+    K: Integer;
+    OldLoadingBank: Boolean;
+  begin
+    OldLoadingBank := LoadingBank;
+    LoadingBank := True;
+    BeginEditorUpdate;
+    try
+      for K := 0 to Length(SliderControls) - 1 do
+        SliderControls[K].Position := SavedPositions[K];
+      RequestGraphRefresh;
+    finally
+      try
+        EndEditorUpdate;
+      finally
+        LoadingBank := OldLoadingBank;
+      end;
+    end;
+  end;
+
   procedure RunAllControlPass;
   var
     K: Integer;
@@ -592,6 +641,7 @@ var
           1: RunSliderPass;
           2: RunAllControlPass;
           3: RunGraphPass;
+          4: RunSliderChangePass;
         end;
       Elapsed := BenchmarkTimestamp - T0;
       Inc(Total, Elapsed);
@@ -650,8 +700,18 @@ begin
     end;
     Log.Add(Format('Direct children: TECSlider=%d; TMaskEdit=%d; other=%d',
       [SliderCount, EditCount, OtherCount]));
+    SetLength(SliderControls, SliderCount);
+    SetLength(SavedPositions, SliderCount);
+    SliderCount := 0;
+    for I := 0 to pnBankSlots.ControlCount - 1 do
+      if pnBankSlots.Controls[I] is TECSlider then
+      begin
+        SliderControls[SliderCount] := TECSlider(pnBankSlots.Controls[I]);
+        SavedPositions[SliderCount] := Round(SliderControls[SliderCount].Position);
+        Inc(SliderCount);
+      end;
     Log.Add('Timing source: QueryPerformanceCounter on Windows; gettimeofday on Unix (microseconds).');
-    Log.Add('Method: synchronous LCL Invalidate/Update calls; no MIDI is sent.');
+    Log.Add('Method: synchronous LCL Invalidate/Update calls plus synthetic slider changes; MIDI transmission is suppressed.');
     Log.Add('Note: this measures application-side repaint/update work, not final display presentation or GPU/compositor latency.');
     Log.Add('');
 
@@ -662,14 +722,17 @@ begin
       RunSliderPass;
       RunAllControlPass;
       RunGraphPass;
+      RunSliderChangePass;
     end;
 
     Measure('Editor panel repaint', PanelPasses, 0);
     Measure('Individual TECSlider repaint', SliderPasses, 1);
     Measure('All direct editor controls repaint', ControlPasses, 2);
     Measure('Envelope graph rebuild + repaint', GraphPasses, 3);
+    Measure('Synthetic slider changes + linked UI updates', SliderChangePasses, 4);
 
-    Log.Add('Benchmark completed. The test did not change slider values, voice data, bank contents, or MIDI state.');
+    RestoreSliderValues;
+    Log.Add('Benchmark completed. All slider values were restored; voice data, bank contents, and MIDI state were not changed.');
     LogName := HomeDir + 'paint-benchmark-' +
       FormatDateTime('yyyymmdd-hhnnss', Now) + '.log';
     Log.SaveToFile(LogName);
@@ -678,6 +741,11 @@ begin
   except
     on E: Exception do
     begin
+      try
+        RestoreSliderValues;
+      except
+        Log.Add('WARNING: slider restoration also failed.');
+      end;
       Log.Add('BENCHMARK ERROR: ' + E.ClassName + ': ' + E.Message);
       try
         LogName := HomeDir + 'paint-benchmark-error-' +
