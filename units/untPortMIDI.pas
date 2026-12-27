@@ -59,6 +59,7 @@ function MidiInput: TMidiInput;
 function MidiOutput: TMidiOutput;
 function MidiErrorText(const AError: PmError): string;
 function ValidateSysExStream(const AStream: TMemoryStream): PmError;
+function IsValidMidiShortMessage(AStatus, AData1, AData2: Byte): Boolean;
 
 implementation
 
@@ -81,6 +82,25 @@ end;
 function MidiErrorText(const AError: PmError): string;
 begin
   Result := PortMidiErrorText(AError);
+end;
+
+function IsValidMidiShortMessage(AStatus, AData1, AData2: Byte): Boolean;
+begin
+  case AStatus of
+    $80..$BF, $E0..$EF:
+      Result := (AData1 < $80) and (AData2 < $80);
+    $C0..$DF:
+      Result := AData1 < $80;
+    $F1, $F3:
+      Result := AData1 < $80;
+    $F2:
+      Result := (AData1 < $80) and (AData2 < $80);
+    $F6, $F8, $FA, $FB, $FC, $FE, $FF:
+      Result := True;
+  else
+    // F0/F7 belong to SysEx framing; F4/F5 and F9/FD are undefined.
+    Result := False;
+  end;
 end;
 
 function ValidateSysExStream(const AStream: TMemoryStream): PmError;
@@ -284,6 +304,8 @@ end;
 function TMidiOutput.SendShort(ADeviceIndex: integer; MidiMessage: byte;
   Data1: byte; Data2: byte): PmError;
 begin
+  if not IsValidMidiShortMessage(MidiMessage, Data1, Data2) then
+    Exit(pmBadData);
   if (ADeviceIndex < 0) or (ADeviceIndex >= Length(FOutStream)) or
     (FOutStream[ADeviceIndex] = nil) then Exit(pmInvalidDeviceId);
   Result := Pm_WriteShort(FOutStream[ADeviceIndex], 0,
