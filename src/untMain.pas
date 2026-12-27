@@ -19,7 +19,7 @@ uses
   Grids, Spin, atshapeline, ECEditBtns, ECLink, ECSlider, ECSpinCtrls, Types,
   LCLIntf, LazFileUtils, LCLType, MaskEdit, Buttons, AdvLed, LazUTF8,
   TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport,
-  untPortMIDI, untPortMidiDyn, untRtMidiAPI, untMidiInputThread, PSSMidiTransport
+  untPortMidiDyn, untMidiInputThread, untMidiDeviceEnumerator, PSSMidiTransport
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
   untMiniINI, untPopUp, untVMEM_View, untLog, untConversions;
 
@@ -259,6 +259,7 @@ type
   private
     FCriticalSection: TCriticalSection;
     FMidiReader: TMidiInputReader;
+    FMidiDevices: TMidiDeviceEnumerator;
     FMidiOutput: TMidiOutputTransport;
     FMidiBackend: TMidiInputBackend;
     FLoadingMidiSettings: Boolean;
@@ -586,45 +587,27 @@ begin
 end;
 
 procedure TfrmMain.RefreshMidiDevices;
-var
-  D: TRtMidiHandle;
-  N, I: Cardinal;
 begin
   StopMidiInput;
   CloseMidiOutput;
   FreeAndNil(FMidiOutput);
+  FreeAndNil(FMidiDevices);
   cbMidiIn.Items.Clear;
   cbMidiOut.Items.Clear;
-  if FMidiBackend = mibPortMidi then
-  begin
-    untPortMIDI.MidiInput.Refresh;
-    cbMidiIn.Items.Assign(untPortMIDI.MidiInput.Devices);
-  end
-  else if RtMidiAvailable then
-  begin
-    D := rtmidi_in_create_default();
-    try
-      if (D <> nil) and (D^.Ptr <> nil) and RtMidiDeviceOK(D) then
-      begin
-        N := rtmidi_in_get_port_count(D);
-        if RtMidiDeviceOK(D) and (N > 0) then
-          for I := 0 to N - 1 do
-            try
-              cbMidiIn.Items.Add(RtMidiPortName(D, I));
-            except
-              on E: Exception do if Assigned(frmMIDILog) then frmMIDILog.InLog('RtMidi port enumeration: ' + E.Message);
-            end;
-      end;
-    finally
-      if D <> nil then rtmidi_in_free(D);
-    end;
-  end;
+
+  FMidiDevices := TMidiDeviceEnumerator.Create(FMidiBackend);
+  cbMidiIn.Items.Assign(FMidiDevices.Inputs);
+  cbMidiOut.Items.Assign(FMidiDevices.Outputs);
+
+  if FMidiDevices.LastError <> '' then
+    if Assigned(frmMIDILog) then
+      frmMIDILog.InLog('MIDI device enumeration: ' + FMidiDevices.LastError);
+
   if ((FMidiBackend = mibPortMidi) and PortMidiAvailable) or
     ((FMidiBackend = mibRtMidi) and RtMidiAvailable) then
   begin
     FMidiOutput := TMidiOutputTransport.Create(FMidiBackend);
     FMidiOutput.Refresh;
-    cbMidiOut.Items.Assign(FMidiOutput.Devices);
   end;
 end;
 
@@ -704,7 +687,12 @@ begin
   FMidiIn := cbMidiIn.Text;
   FMidiInInt := cbMidiIn.ItemIndex;
   if FMidiBackend = mibPortMidi then
-    DeviceID := untPortMIDI.MidiInput.DeviceID(FMidiInInt)
+  begin
+    if Assigned(FMidiDevices) then
+      DeviceID := FMidiDevices.PortMidiInputDeviceID(FMidiInInt)
+    else
+      DeviceID := pmNoDevice;
+  end
   else
     DeviceID := -1;
 
@@ -857,6 +845,7 @@ begin
   StopMidiInput;
   CloseMidiOutput;
   FreeAndNil(FMidiOutput);
+  FreeAndNil(FMidiDevices);
   FreeAndNil(FCriticalSection);
   FTmpVoice.Free;
   FEditVoice.Free;
@@ -943,6 +932,7 @@ begin
   FMidiOut := '';
   FMidiReader := nil;
   FMidiOutput := nil;
+  FMidiDevices := nil;
   FLoadingMidiSettings := False;
   FLastMidiError := '';
 
