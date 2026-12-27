@@ -104,19 +104,19 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\\units\\untPortMidiDyn.pas"/>
+        <Filename Value="..\units\untPortMidiDyn.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\\units\\untRtMidiAPI.pas"/>
+        <Filename Value="..\units\untRtMidiAPI.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\\units\\untRtMidiOutput.pas"/>
+        <Filename Value="..\units\untRtMidiOutput.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\\units\\untMidiInputThread.pas"/>
+        <Filename Value="..\units\untMidiInputThread.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
