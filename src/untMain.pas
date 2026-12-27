@@ -366,7 +366,7 @@ begin
       VoiceNr := 1;
       if aStream.Size = 72 then
       begin
-        frmMIDILog.InLog(StreamToVCEDHex(aStream));
+        if Assigned(frmMIDILog) then frmMIDILog.InLog(StreamToVCEDHex(aStream));
         if ContainsPSSx80Voice(aStream, VoiceNr) then
         begin
           FEditVoice.Load_VMEM_FromStream(aStream, 0);
