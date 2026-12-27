@@ -125,7 +125,7 @@ end;
 
 function LoadRtMidi: Boolean;
 var
-  Names: array[0..7] of string;
+  Names: array[0..9] of string;
   I: Integer;
 begin
   Result := False;
@@ -133,11 +133,21 @@ begin
   Names[0] := 'rtmidi.dll'; Names[1] := 'librtmidi.dll';
   {$ELSE}
     {$IFDEF DARWIN}
-    Names[0] := 'librtmidi.dylib'; Names[1] := 'librtmidi.8.dylib';
-    Names[2] := 'librtmidi.7.dylib'; Names[3] := 'rtmidi';
+    Names[0] := 'librtmidi.dylib';
+    Names[1] := '/opt/homebrew/lib/librtmidi.dylib';
+    Names[2] := '/usr/local/lib/librtmidi.dylib';
+    Names[3] := 'librtmidi.8.dylib';
+    Names[4] := '/opt/homebrew/lib/librtmidi.8.dylib';
+    Names[5] := '/usr/local/lib/librtmidi.8.dylib';
+    Names[6] := 'rtmidi';
     {$ELSE}
-    Names[0] := 'librtmidi.so'; Names[1] := 'librtmidi.so.8';
-    Names[2] := 'librtmidi.so.7'; Names[3] := 'librtmidi.so.6'; Names[4] := 'rtmidi';
+    Names[0] := 'librtmidi.so';
+    Names[1] := '/usr/local/lib/librtmidi.so';
+    Names[2] := 'librtmidi.so.8';
+    Names[3] := 'librtmidi.so.7';
+    Names[4] := 'librtmidi.so.6';
+    Names[5] := '/usr/local/lib/librtmidi.so.7';
+    Names[6] := 'rtmidi';
     {$ENDIF}
   {$ENDIF}
   for I := Low(Names) to High(Names) do
