@@ -418,14 +418,14 @@ begin
   FRtCallbackSet := False;
   FRtDevice := rtmidi_in_create_default();
   try
-    if (FRtDevice = nil) or (FRtDevice^.Ptr = nil) or (not FRtDevice^.Ok) then
+    if (FRtDevice = nil) or (FRtDevice^.Ptr = nil) or (not RtMidiDeviceOK(FRtDevice)) then
     begin
       SetOpenResult(False, RtMidiErrorText(FRtDevice));
       Exit;
     end;
 
     PortCount := rtmidi_in_get_port_count(FRtDevice);
-    if not FRtDevice^.Ok then
+    if not RtMidiDeviceOK(FRtDevice) then
     begin
       SetOpenResult(False, RtMidiErrorText(FRtDevice));
       Exit;
@@ -438,7 +438,7 @@ begin
 
     PortName := 'PSS-Revive Input';
     rtmidi_open_port(FRtDevice, FDeviceIndex, PChar(PortName));
-    if not FRtDevice^.Ok then
+    if not RtMidiDeviceOK(FRtDevice) then
     begin
       SetOpenResult(False, RtMidiErrorText(FRtDevice));
       Exit;
@@ -446,7 +446,7 @@ begin
     FRtOpened := True;
     rtmidi_in_ignore_types(FRtDevice, False, False, False);
     rtmidi_in_set_callback(FRtDevice, @RtMidiInputCallback, Self);
-    if not FRtDevice^.Ok then
+    if not RtMidiDeviceOK(FRtDevice) then
     begin
       SetOpenResult(False, RtMidiErrorText(FRtDevice));
       Exit;
