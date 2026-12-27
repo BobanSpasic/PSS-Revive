@@ -242,6 +242,29 @@ Verification status:
 - Verified afterward that `main` no longer contains `tests/test_data_integrity.lpr` or `docs/DEVELOPMENT_BACKLOG.md`, and that its `untSysExUtils.pas`, `untUtils.pas`, `untMain.pas`, `untPSSx80Voice.pas`, and `untSQLProxy.pas` remain at their original file contents.
 - The add/remove commits remain in the historical main-branch log, but the current main tree has been restored for the affected path. All subsequent writes explicitly specify `midi-transport-rtmidi-evaluation`.
 
+
+# I. Cross-platform native MIDI backends
+
+Priority: High for Linux/macOS; Medium for BSD; Future for Haiku. This is an approved architectural direction, not yet implemented.
+
+| ID | Priority | Status | Task |
+|---|---|---|---|
+| I-01 | High | Open | Extend the backend-neutral transport/device model so backend identity is explicit and device IDs are stable opaque identifiers, not assumed to be PortMidi/RtMidi integer indices. Preserve the existing API for current callers where practical. |
+| I-02 | High | Open | Add a native Linux ALSA Sequencer backend for enumeration, input, output, hot-plug/client-port changes, and SysEx. Prefer Sequencer over RawMIDI as the primary backend because PSS-Revive benefits from named ports and patch-bay routing; consider RawMIDI only as a fallback for systems without the Sequencer device. |
+| I-03 | High | Open | Add a native macOS CoreMIDI backend using MIDI clients, input/output ports, endpoint enumeration, notifications, and unique endpoint IDs. Implement callback-safe buffering and orderly shutdown. |
+| I-04 | Medium | Open | Add BSD backend support after confirming the target OSes. Prefer sndio where available (OpenBSD and supported FreeBSD/Linux/NetBSD builds); add FreeBSD native USB MIDI (/dev/umidi*) and NetBSD midi(4) raw/sequencer access only where sndio does not provide adequate coverage. |
+| I-05 | Future | Open | Investigate Haiku MIDI Kit as a native backend. Keep Haiku out of current build requirements until an actual Haiku build/test environment is available. |
+| I-06 | High | Open | Add per-platform conditional compilation and build CI: Linux ALSA, macOS CoreMIDI, BSD sndio, and later Haiku. Native backend dependencies must be optional and must not break Windows builds. |
+| I-07 | High | Open | Update MIDI monitor and user documentation to show backend availability dynamically, distinguish native from compatibility backends, and explain device naming/routing differences. |
+| I-08 | High | Open | Add backend conformance tests for enumeration, open/close, short messages, fragmented/interleaved SysEx, device removal, callback shutdown, and large-message limits. Run hardware tests separately from CI. |
+
+### Platform design notes
+
+- **Linux:** ALSA Sequencer (libasound) is the preferred native interface. It exposes clients and ports, supports subscriptions/routing, and provides asynchronous event delivery. Keep the transport's MIDI 1 byte-stream semantics stable initially; do not introduce UMP/MIDI 2.0 into the public API as part of this backend.
+- **macOS:** CoreMIDI is the native framework. Use endpoint unique IDs for persistence, not transient list positions. Treat CoreMIDI callbacks as real-time-sensitive: copy incoming data into bounded queues and deliver it to the existing worker/GUI path.
+- **BSD:** There is no single uniform BSD MIDI API. OpenBSD's sndio is a strong native choice and sndio is also available on FreeBSD and NetBSD. FreeBSD additionally exposes USB MIDI device nodes such as /dev/umidi*; NetBSD has midi(4) devices (including /dev/rmidiX and /dev/music). Select the backend by OS at build time, but allow runtime fallback where multiple APIs are installed.
+- **Haiku:** Treat the Haiku MIDI Kit as a future native backend, behind the same transport interface. First validate the current API and available Free Pascal bindings/toolchain on a real Haiku environment.
+
 # How to continue
 
 At the start of the next session:
