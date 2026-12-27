@@ -235,7 +235,7 @@ end;
 function RtMidiAvailable: Boolean;
 begin
   Result := RtMidiApiAvailable(1) or RtMidiApiAvailable(2) or
-    RtMidiApiAvailable(3) or RtMidiApiAvailable(4);
+    RtMidiApiAvailable(4);
 end;
 
 function RtMidiCreateInputForApi(Api: LongInt): TRtMidiHandle;
