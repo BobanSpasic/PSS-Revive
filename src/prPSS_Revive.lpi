@@ -100,31 +100,31 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\untPortMIDI.pas"/>
+        <Filename Value="..\units\MIDI_Layer\untPortMIDI.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\untPortMidiDyn.pas"/>
+        <Filename Value="..\units\MIDI_Layer\untPortMidiDyn.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\untRtMidiAPI.pas"/>
+        <Filename Value="..\units\MIDI_Layer\untRtMidiAPI.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\untRtMidiOutput.pas"/>
+        <Filename Value="..\units\MIDI_Layer\untRtMidiOutput.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\untMidiInputThread.pas"/>
+        <Filename Value="..\units\MIDI_Layer\untMidiInputThread.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\untMidiDeviceEnumerator.pas"/>
+        <Filename Value="..\units\MIDI_Layer\untMidiDeviceEnumerator.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\PSSMidiTransport.pas"/>
+        <Filename Value="..\units\MIDI_Layer\PSSMidiTransport.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
@@ -180,7 +180,7 @@
     </Target>
     <SearchPaths>
       <IncludeFiles Value="$(ProjOutDir)"/>
-      <OtherUnitFiles Value="..\units;..\ext_units"/>
+      <OtherUnitFiles Value="..\units;..\units\MIDI_Layer;..\ext_units"/>
       <UnitOutputDirectory Value="..\lib\$(TargetCPU)-$(TargetOS)"/>
     </SearchPaths>
     <Parsing>
