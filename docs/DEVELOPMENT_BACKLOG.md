@@ -421,3 +421,12 @@ Verification still required:
 - Added backlog item G-03 at the user's request.
 - The former `untLinuxMIDI.pas` was renamed to `units/MIDI_Layer/MidiBackendPortMidiLegacy.pas`; it remains excluded from `MidiLayer.lpk` because it depends on the statically linked PortMidi Pascal interface.
 - Do not delete it now. Revisit after G-02 and B-07, then verify source references, project/package registrations, scripts, and downstream compatibility before deciding whether removal is safe.
+
+
+## 2026-12-27 — Symbolic envelope graph scaling
+
+- Replaced hard-coded horizontal increments and the fixed 320-unit divider with a fixed logical plot width of 256 units. Stage widths are allocated according to rate values, with a 12-unit minimum so no stage disappears at parameter extremes.
+- Consolidated the four duplicated graph builders into one helper so modulator/carrier and RR/SRR traces share the same level and scaling rules.
+- Corrected the D1L geometry to use its full 0–15 range consistently and removed the arbitrary secondary decay level (12), which produced discontinuities.
+- The graph remains symbolic; no millisecond conversion or precise-timing claim is made.
+- Verification: branch head rechecked at f04b1815cd87e20c9e88fb9fea6f27fbdd9341b8. Source replacement reviewed. No Free Pascal/Lazarus compiler is available in this session, so compilation and GUI rendering remain unverified. Full hardware testing remains deferred until the user tests the completed application.

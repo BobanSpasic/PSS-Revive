@@ -418,64 +418,77 @@ begin
 end;
 
 procedure TfrmMain.RefreshGraph;
+const
+  PlotWidth = 256.0;
+  MinimumStageWidth = 12.0;
+  VariableStageWidth = PlotWidth - (4 * MinimumStageWidth);
+  EnvelopeMaximum = 15;
 var
-  newX: double;
-  d1, d2: integer;
   M_off, C_off: integer;
+
+  procedure BuildEnvelope(ASeries: TLineSeries; AAttackRate, ADecay1Rate,
+    ADecay2Rate, ADecay1Level, AReleaseRate, AOffset: integer);
+  var
+    StageWeight: array[0..3] of double;
+    StageWidth: array[0..3] of double;
+    WeightTotal: double;
+    X: double;
+    I: integer;
+  begin
+    // Symbolic only: faster rates receive less horizontal space.
+    StageWeight[0] := EnsureRange(63 - AAttackRate, 0, 63);
+    StageWeight[1] := EnsureRange(63 - ADecay1Rate, 0, 63);
+    StageWeight[2] := EnsureRange(63 - ADecay2Rate, 0, 63);
+    StageWeight[3] := EnsureRange(15 - AReleaseRate, 0, 15);
+
+    WeightTotal := 0;
+    for I := Low(StageWeight) to High(StageWeight) do
+      WeightTotal := WeightTotal + StageWeight[I];
+
+    for I := Low(StageWidth) to High(StageWidth) do
+    begin
+      if WeightTotal > 0 then
+        StageWidth[I] := MinimumStageWidth +
+          (VariableStageWidth * StageWeight[I] / WeightTotal)
+      else
+        StageWidth[I] := PlotWidth / Length(StageWidth);
+    end;
+
+    ASeries.Clear;
+    X := 0;
+    ASeries.AddXY(X, AOffset);
+    X := X + StageWidth[0];
+    ASeries.AddXY(X, AOffset + EnvelopeMaximum);
+
+    // D1L is an attenuation/level code: 0 is highest, 15 is lowest.
+    X := X + StageWidth[1];
+    ASeries.AddXY(X, AOffset + EnvelopeMaximum -
+      EnsureRange(ADecay1Level, 0, EnvelopeMaximum));
+
+    // D2R is the second decay toward zero; RR/SRR are alternate release traces.
+    X := X + StageWidth[2];
+    ASeries.AddXY(X, AOffset);
+    X := X + StageWidth[3];
+    ASeries.AddXY(X, AOffset);
+  end;
+
 begin
-  d1 := 15;
-  d2 := 12;
   M_off := 20;
   C_off := 0;
   with Graph do
   begin
-    ModulatorRR.Clear;
-    ModulatorSRR.Clear;
-    CarrierRR.Clear;
-    CarrierSRR.Clear;
     Divider.Clear;
     Divider.AddXY(0, M_off - 2);
-    Divider.AddXY(320, M_off - 2);
+    Divider.AddXY(PlotWidth, M_off - 2);
 
-    ModulatorRR.AddXY(0, M_off);
-    newX := 64 - M_AR.Position;
-    ModulatorRR.AddXY(newX, M_off + 15);
-    newX := newX + 64 - M_D1R.Position;
-    ModulatorRR.AddXY(newX, M_off + max(0, d1 - M_D1L.Position));
-    newX := newX + 64 - M_D2R.Position;
-    ModulatorRR.AddXY(newX, M_off + max(0, d2 - M_D1L.Position));
-    newX := newX + 64 - M_RR.Position;
-    ModulatorRR.AddXY(newX, M_off);
-
-    ModulatorSRR.AddXY(0, M_off);
-    newX := 64 - M_AR.Position;
-    ModulatorSRR.AddXY(newX, M_off + 15);
-    newX := newX + 64 - M_D1R.Position;
-    ModulatorSRR.AddXY(newX, M_off + max(0, 15 - M_D1L.Position));
-    newX := newX + 64 - M_D2R.Position;
-    ModulatorSRR.AddXY(newX, M_off + max(0, 12 - M_D1L.Position));
-    newX := newX + 128 - M_SRR.Position;
-    ModulatorSRR.AddXY(newX, M_off);
-
-    CarrierRR.AddXY(0, C_off);
-    newX := 64 - C_AR.Position;
-    CarrierRR.AddXY(newX, C_off + 15);
-    newX := newX + 64 - C_D1R.Position;
-    CarrierRR.AddXY(newX, C_off + max(0, d1 - C_D1L.Position));
-    newX := newX + 64 - C_D2R.Position;
-    CarrierRR.AddXY(newX, C_off + max(0, d2 - C_D1L.Position));
-    newX := newX + 64 - C_RR.Position;
-    CarrierRR.AddXY(newX, C_off);
-
-    CarrierSRR.AddXY(0, C_off);
-    newX := 64 - C_AR.Position;
-    CarrierSRR.AddXY(newX, C_off + 15);
-    newX := newX + 64 - C_D1R.Position;
-    CarrierSRR.AddXY(newX, C_off + max(0, 15 - C_D1L.Position));
-    newX := newX + 64 - C_D2R.Position;
-    CarrierSRR.AddXY(newX, C_off + max(0, 12 - C_D1L.Position));
-    newX := newX + 128 - C_SRR.Position;
-    CarrierSRR.AddXY(newX, C_off);
+    BuildEnvelope(ModulatorRR, M_AR.Position, M_D1R.Position,
+      M_D2R.Position, M_D1L.Position, M_RR.Position, M_off);
+    BuildEnvelope(ModulatorSRR, M_AR.Position, M_D1R.Position,
+      M_D2R.Position, M_D1L.Position, M_SRR.Position, M_off);
+    BuildEnvelope(CarrierRR, C_AR.Position, C_D1R.Position,
+      C_D2R.Position, C_D1L.Position, C_RR.Position, C_off);
+    BuildEnvelope(CarrierSRR, C_AR.Position, C_D1R.Position,
+      C_D2R.Position, C_D1L.Position, C_SRR.Position, C_off);
   end;
 end;
 
