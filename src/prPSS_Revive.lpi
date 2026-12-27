@@ -96,16 +96,27 @@
         <ResourceBaseClass Value="Form"/>
       </Unit>
       <Unit>
-        <Filename Value="..\ext_units\portmidi.pp"/>
-        <IsPartOfProject Value="True"/>
-        <UnitName Value="PortMidi"/>
-      </Unit>
-      <Unit>
         <Filename Value="..\units\untPSSx80Utils.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
         <Filename Value="..\units\untPortMIDI.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\\units\\untPortMidiDyn.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\\units\\untRtMidiAPI.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\\units\\untRtMidiOutput.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
+      <Unit>
+        <Filename Value="..\\units\\untMidiInputThread.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
