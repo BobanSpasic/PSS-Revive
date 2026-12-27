@@ -46,7 +46,7 @@ type
     constructor Create; override;
     procedure Refresh; override;
     function Open(const ADeviceIndex: integer): PmError;
-    procedure Close(const ADeviceIndex: integer);
+    procedure Close(const ADeviceIndex: integer); override;
     function SendSysEx(const ADeviceIndex: integer;
       const AStream: TMemoryStream): PmError;
     procedure Send(ADeviceIndex: integer; MidiMessage: byte;
