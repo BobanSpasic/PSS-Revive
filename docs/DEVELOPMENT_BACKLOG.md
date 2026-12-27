@@ -24,6 +24,7 @@ This file is the persistent hand-off and progress tracker for future PSS-Revive 
 - **Needs verification** — a review suspicion or behavior that must be confirmed before changing code.
 - **Blocked** — cannot proceed until a dependency or external input is available.
 - **Done** — implemented and verified at the stated level.
+- **Deferred — user decision** — intentionally paused at the user's request; do not resume without renewed direction.
 - **Closed — not a bug** — investigated and disproved; explanation retained.
 
 ---
@@ -87,8 +88,8 @@ Priority: Critical / High. Address these before release packaging.
 | D-07 | Low | Open | Add selective/non-destructive randomization for chosen parameter groups. |
 | D-08 | Medium | Open | Preserve unknown/reserved voice data through edits and conversions; add explicit round-trip tests. |
 
-| D-09 | High | Needs verification | Diagnose Windows editor repainting and tab/page activation. Separate LCL child-control painting cost from ECSlider custom painting, chart redraws, and widgetset-specific behavior. Add repaint/timing instrumentation before changing component libraries. |
-| D-10 | High | Needs verification | Batch editor updates when loading/changing voices. Avoid rebuilding the envelope chart and synchronizing linked controls once per slider during bulk updates; preserve immediate per-parameter Live-mode behavior during interactive edits. |
+| D-09 | High | Deferred — user decision | Further Windows repaint investigation, paint benchmarks, and paint-performance optimization are paused. The user explicitly requested removal of the benchmark code and no further paint optimizations. Do not resume unless requested. |
+| D-10 | High | Done — source change | Batch editor updates during bulk voice changes and coalesce envelope graph refreshes; remove duplicate Live Preview sends from numeric-editor changes while preserving immediate transmission for interactive slider edits. Commits `4c1294c` and `2678d98`; source-level review passed, compile/runtime verification outstanding. |
 
 # E. File handling and conversion
 
@@ -512,3 +513,24 @@ Verification status:
 - The first returned log should be inspected before drawing conclusions. In particular, the current phases measure synchronous `Invalidate/Update` work; they do not yet measure a synthetic input-event round-trip or the Windows compositor's final presentation latency.
 - If the first run shows that panel invalidation does not cause child-control painting on the target widgetset, the individual-slider and all-control phases remain the more direct per-control repaint measurements.
 - Next: build/run on Windows, collect a baseline log, and refine the benchmark based on actual results. Preserve the current editor and Live Preview behavior.
+
+
+## 2026-12-27 — Session close: GUI cleanup, envelope graph, and startup bank regression
+
+Completed on `midi-transport-rtmidi-evaluation`:
+
+- Corrected the symbolic ADSR graph so RR/SRR release traces descend from the intermediate D2R level to zero instead of appearing as horizontal lines. Commit: `c7e0c8f9fd7763dde52a58f8e8101e001ef5d871`.
+- Removed the complete interactive paint benchmark implementation, including its toolbar button, timing helpers, logging, and benchmark-only code. The user explicitly does not want further paint benchmarks or paint optimizations. Commit: `d5d44849dc2c929430c2d82f1b78c27936bfe07d`. This supersedes the earlier benchmark section above; that section is retained as historical context, not as an active task.
+- Removed the manual font-size setting and its INI persistence/UI controls. The form uses a 13-point base font with Lazarus/LCL DPI scaling; slider fonts remain fixed at their existing size. Commits: `fa9fe3d00bf256879de977e95386407b0582a93c`, `e920920731d6f3587da931234b64a0c8867321da`, `1116d56e4056ab917a2214c0a7135e71effe8550`, and `be00249a94feaed892dcf459911d40918dfefb0b`.
+- Disabled bank-toolbar captions at runtime after confirming the streamed form setting was being overridden in `FormCreate`. Commit: `ef74b2b`.
+- Fixed startup loading of the automatically saved bank (`%USERPROFILE%\\PSS Revive\\lastState.syx`). The bank scanner left the stream at end-of-file, while `LoadBankFromStream` failed to restore the requested offset before reading. Restoring `aStream.Position := Position` fixes the regression relative to the original PSS-Revive loader. The bounds check was simplified in a follow-up commit. Commits: `d5e7fd95a36203d46113e9419a5d3c4258139d61` and `e89a5570ec9e470fc2952c9176e30bf07bfdfda3`.
+- The user rebuilt and confirmed that startup bank loading now works.
+
+Verification and remaining caveats:
+
+- The saved-bank startup regression is confirmed fixed by the user's local test.
+- Other changes were reviewed at source level. No claim of a full Lazarus build or Windows runtime verification is made.
+- No physical MIDI hardware verification was performed.
+- Keep working on `midi-transport-rtmidi-evaluation`; `main` remains protected and untouched.
+- Do not reintroduce the paint benchmark or pursue further paint optimizations unless the user explicitly asks.
+
