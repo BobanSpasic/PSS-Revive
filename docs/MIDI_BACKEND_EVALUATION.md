@@ -1,6 +1,6 @@
 # MIDI backend evaluation
 
-Status: staged migration record for the `midi-transport-rtmidi-evaluation` branch.
+Status: implementation record for the `midi-transport-rtmidi-evaluation` branch.
 
 ## Immediate change: unify MIDI output
 
@@ -8,12 +8,15 @@ The first migration step is to route **Windows MIDI output through the same Port
 
 - New shared unit: `units/untPortMIDI.pas`.
 - Windows and Linux output use `untPortMIDI.MidiOutput`.
-- Windows input remains on the existing Multimedia implementation for now because the GUI uses its MIDI and SysEx callbacks.
-- Linux input remains on the existing PortMidi input wrapper.
-- The old Windows `TMidiOutput` implementation remains in `ext_units/midi.pas` as unused legacy code during this step.
-- Windows now requires a matching-architecture `portmidi.dll`. Build instructions are in the README and `scripts/build-portmidi-windows.ps1`.
+- Windows and Linux now use the same PortMidi output implementation.
+- MIDI input now uses a dedicated polling thread for either backend. PortMidi input is read with `Pm_Poll` / `Pm_Read`; RtMidi input uses its C API queue and retrieves complete variable-length messages.
+- RtMidi output is implemented through the RtMidi C API as well, so the selected backend applies consistently to input and output.
+- Input short-message and SysEx events are queued to the LCL main thread before application callbacks execute. The worker thread never updates GUI controls.
+- PortMidi and RtMidi are dynamically loaded optional libraries. The application offers only the backends whose shared libraries and required API symbols are available.
+- The old Windows Multimedia MIDI implementation remains in the repository as unused legacy code.
+- Windows can enable either or both backends by placing matching-architecture `portmidi.dll` and/or `rtmidi.dll` beside the executable. Build scripts are `scripts/build-portmidi-windows.ps1` and `scripts/build-rtmidi-windows.ps1`.
 
-This is an intermediate consolidation, not the final RtMidi decision. Once the shared output path is built and tested on both platforms, compare it against RtMidi using the same diagnostic test corpus. Do not remove legacy input code or switch to RtMidi until the replacement passes.
+Both backends are selectable now. Keep them available until actual MIDI loopback and hardware tests establish which backend is more reliable on each supported platform.
 
 The GUI continues to depend on a small, consistent output API for enumeration, open/close, short messages and SysEx.
 
@@ -23,7 +26,7 @@ PSS-Revive currently has two unrelated transports:
 
 - Windows output previously used `ext_units/midi.pas`, using Windows Multimedia MIDI APIs; it now uses `units/untPortMIDI.pas`.
 - Linux output previously used `units/untLinuxMIDI.pas`; it now uses the same `units/untPortMIDI.pas`.
-- Windows input still uses the legacy Windows Multimedia input code.
+- Windows Multimedia input and output code is no longer in the active application path.
 
 The GUI contains conditional compilation and assumes PortMidi-style return codes even when using the Windows wrapper. A unified backend can reduce platform-specific behavior and make transmission/input fixes testable in one place.
 
@@ -53,7 +56,7 @@ The method calls `midiOutPrepareHeader`, then `midiOutLongMsg`, then immediately
 
 This is a strong candidate for Windows SysEx transmission failures and must be fixed even if the project temporarily retains the native backend.
 
-## RtMidi integration considerations (next evaluation stage)
+## RtMidi integration
 
 - Use upstream `rtmidi_c.h` and `rtmidi_c.cpp`, not a hand-written Pascal-to-C++ class ABI.
 - Build the RtMidi library and C wrapper for each target, preferably as a bundled/shared dependency with documented runtime requirements.
@@ -67,14 +70,14 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 
 ## Migration sequence
 
-1. Consolidate output on PortMidi (implemented in this branch).
-2. Build and package the official PortMidi runtime for Windows (build script added; runtime packaging still needs validation).
-3. Add a diagnostic utility/test that enumerates ports, opens/closes each port, sends short messages and sends concatenated SysEx frames.
-4. Test on Linux with ALSA loopback/virtual MIDI and on Windows with a loopback or MIDI monitor before using a physical keyboard.
-5. Correct and unify input handling, including callback/thread behavior.
-6. Compare the shared PortMidi implementation against RtMidi using the same test corpus.
-7. Switch to RtMidi only if it demonstrates a practical reliability or maintenance advantage.
-8. Remove legacy backends only in a later, separately reviewed change.
+1. Unify Windows and Linux output on PortMidi (implemented).
+2. Add dynamically loaded PortMidi and RtMidi APIs so missing optional libraries do not prevent startup (implemented).
+3. Add threaded PortMidi and RtMidi input, including full SysEx collection and main-thread event delivery (implemented).
+4. Add RtMidi output and a Settings selector applying the chosen backend to input and output (implemented).
+5. Add a port refresh action for device hotplug/reconnect (implemented).
+6. Build and package both Windows runtime DLLs with reproducible scripts and CI artifacts (implemented).
+7. Add hardware/loopback diagnostics and test real short-message and SysEx traffic on each platform (next).
+8. Review macOS and BSD runtime library naming and test on those operating systems (next).
 
 ## Required transmission tests
 
@@ -110,3 +113,39 @@ This is a strong candidate for Windows SysEx transmission failures and must be f
 - `tests/test_portmidi_transport.lpr` exercises nil/empty input, valid single-frame messages, five-frame bank streams, high-bit payload bytes, nested F0 bytes, missing F7 and data preceding F0.
 - GitHub Actions compiles and runs the Pascal transport validation on Linux and builds the official x64 PortMidi DLL on Windows.
 - These checks verify compilation, frame validation and DLL production; they do not yet verify a Windows Lazarus application build, actual MIDI loopback transmission or a physical keyboard.
+
+
+## Threaded input and selectable backends
+
+### PortMidi input
+
+- The input worker opens its own PortMidi stream and polls it without blocking the GUI.
+- Each `PmEvent` is decoded as four packed bytes. SysEx bytes are accumulated across events until F7; realtime bytes may be delivered separately while a SysEx frame is in progress.
+- Completed SysEx frames are delivered as owned `TMemoryStream` objects. The queued event owns and frees the stream after the main-thread callback returns.
+- The worker closes its own stream when stopped, avoiding concurrent read/close calls from different threads.
+
+### RtMidi input
+
+- Uses the upstream RtMidi C API and its message queue from a dedicated worker thread.
+- Queries the next message size before allocating the receive buffer, so long SysEx messages are not truncated to a fixed buffer size.
+- The RtMidi wrapper is created, used and freed by the same worker thread, respecting the C wrapper's per-device error-state/thread-affinity contract.
+
+### RtMidi output
+
+- Uses `rtmidi_out_send_message` with exact byte lengths.
+- Concatenated bank streams are validated and split at each F7, just as in the PortMidi output path.
+- RtMidi sends short messages immediately; the application does not currently use timestamp scheduling.
+
+### Runtime availability
+
+- PortMidi is loaded dynamically from `portmidi.dll`, `libportmidi.so` or `libportmidi.dylib` (plus versioned Linux SONAMEs).
+- RtMidi is loaded dynamically from `rtmidi.dll`, `librtmidi.so` / versioned SONAMEs or `librtmidi.dylib`.
+- The Settings selector lists only successfully loaded backends.
+- On Windows, the CI workflow builds both x64 DLLs and publishes them as separate artifacts. Install either or both beside the executable.
+- On Linux/macOS/BSD, install the desired system library and make it visible through the platform dynamic-loader search path.
+
+### Verification status
+
+The Linux CI job compiles the transport and threaded-input units and runs SysEx validation tests. It also checks that both optional runtime libraries can be loaded. The Windows CI job builds the PortMidi and RtMidi x64 DLLs.
+
+These are build/runtime-loader checks, not proof of real MIDI traffic. No MIDI loopback device or physical PSS keyboard has yet been used in CI. Input open/close, actual short messages, large SysEx reception, reconnect behavior and GUI responsiveness still need loopback and hardware verification.
