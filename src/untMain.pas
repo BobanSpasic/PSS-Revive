@@ -340,44 +340,13 @@ end;
 procedure TfrmMain.OnMidiInData(const aDeviceIndex: integer;
   const aStatus, aData1, aData2: byte);
 begin
-  //do not call GUI elements from a callback function, use Messages
-
-  // skip active sensing signals from keyboard
-  if aStatus = $FE then Exit;  //skip active sensing
-  if aStatus = $F8 then Exit;  //skip real-time clock
-  {$IFDEF WINDOWS}
-  PostMessage(Application.MainForm.Handle,
-    WM_MIDIDATA_ARRIVED,
-    aDeviceIndex,
-    aStatus + (aData1 and $ff) shl 8 + (aData2 and $FF) shl 16);
-  {$ENDIF}
+  Unused(aDeviceIndex);
+  Unused(aData1);
+  Unused(aData2);
+  // Threaded backends queue this callback onto the main thread. Short MIDI
+  // input is currently reserved for future live-control functionality.
+  if (aStatus = $FE) or (aStatus = $F8) then Exit;
 end;
-
-{$IFDEF WINDOWS}
-procedure TfrmMain.MIDIdataIn(var msg: TMessage);
-begin
-  // simply display the values:
-  if (Msg.lParamlo <> $F8)     // IGNORE real-time message clock $F8 = 248
-    and (Msg.lParamlo <> $FE)  // IGNORE "Active Sensing" $FE = 254
-  then
-  begin
-      {
-      mmTestSamples.Append( IntToStr( Msg.wParamhi) +' '
-                       +IntToStr( Msg.wParamlo) +'  '
-                       // MIDI Note on / off
-                       +IntToHex( Msg.lParamlo and $FF, 2) +' '
-                       // MIDI Note value
-                       +IntToHex( (Msg.lParamlo shr 8) and $FF, 2) +' '
-                       // MIDI Key On Velocity
-                       +IntToHex( Msg.lParamhi and $FF, 2)
-                       );
-
-                       // this value always contains NULL and can be ignored :
-                       //+IntToHex( (Msg.lParamhi shr 8) and $FF, 2)
-                       }
-  end;
-end;
-{$ENDIF}
 
 procedure TfrmMain.OnSysExData(const aDeviceIndex: integer;
   const aStream: TMemoryStream);
