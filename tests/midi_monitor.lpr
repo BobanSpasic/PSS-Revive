@@ -61,11 +61,11 @@ end;
 
 procedure ListPorts;
 var
-  Backend: TMidiInputBackend;
+  Backend: TMidiBackend;
   Devices: TMidiDeviceEnumerator;
   I: Integer;
 begin
-  for Backend := Low(TMidiInputBackend) to High(TMidiInputBackend) do
+  for Backend := Low(TMidiBackend) to High(TMidiBackend) do
     if MidiBackendAvailable(Backend) then
     begin
       Devices := TMidiDeviceEnumerator.Create(Backend);
@@ -87,7 +87,7 @@ end;
 
 var
   BackendText: string;
-  Backend: TMidiInputBackend;
+  Backend: TMidiBackend;
   DeviceIndex, Seconds, I: Integer;
   Duration, StartedAt: QWord;
   Reader: TMidiInputReader;

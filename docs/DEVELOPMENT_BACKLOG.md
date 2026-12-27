@@ -399,3 +399,5 @@ Verification still required:
 - `MidiDeviceFrontend` and `MidiOutputFrontend` depend directly on `MidiBackend`, not on the input frontend.
 - `MidiOutputFrontend.Refresh` now obtains its public output device list from `TMidiDeviceEnumerator`, keeping enumeration at the common frontend layer while preserving backend-specific open/send implementations.
 - Renamed the excluded static PortMidi compatibility unit to `MidiBackendPortMidiLegacy.pas`.
+
+- Shared backend selector type is now named `TMidiBackend`, rather than `TMidiInputBackend`, because it is used by input, output, and device-enumeration frontends.

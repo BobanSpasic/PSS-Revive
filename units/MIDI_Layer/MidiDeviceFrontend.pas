@@ -12,19 +12,19 @@ type
     each list item's Objects[] stores its native PortMidi device ID + 1. }
   TMidiDeviceEnumerator = class
   private
-    FBackend: TMidiInputBackend;
+    FBackend: TMidiBackend;
     FInputs: TStringList;
     FOutputs: TStringList;
     FLastError: string;
     procedure EnumeratePortMidi;
     procedure EnumerateRtMidi;
   public
-    constructor Create(ABackend: TMidiInputBackend);
+    constructor Create(ABackend: TMidiBackend);
     destructor Destroy; override;
     procedure Refresh;
     function PortMidiInputDeviceID(AIndex: Integer): TPmDeviceID;
     function PortMidiOutputDeviceID(AIndex: Integer): TPmDeviceID;
-    property Backend: TMidiInputBackend read FBackend;
+    property Backend: TMidiBackend read FBackend;
     property Inputs: TStringList read FInputs;
     property Outputs: TStringList read FOutputs;
     property LastError: string read FLastError;
@@ -32,7 +32,7 @@ type
 
 implementation
 
-constructor TMidiDeviceEnumerator.Create(ABackend: TMidiInputBackend);
+constructor TMidiDeviceEnumerator.Create(ABackend: TMidiBackend);
 begin
   inherited Create;
   FBackend := ABackend;

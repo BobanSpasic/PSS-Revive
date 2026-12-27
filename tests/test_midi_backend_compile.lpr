@@ -13,7 +13,7 @@ var
   RtOutput: TRtMidiOutput;
   UnifiedOutput: TMidiOutputTransport;
   Devices: TMidiDeviceEnumerator;
-  Backend: TMidiInputBackend;
+  Backend: TMidiBackend;
 
 begin
   WriteLn('PortMidi available: ', PortMidiAvailable);

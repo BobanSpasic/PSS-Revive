@@ -9,19 +9,18 @@ uses
   MidiDeviceFrontend;
 
 type
-  TMidiOutputFrontendBackend = TMidiInputBackend;
 
   { Backend-neutral output facade. Device indices refer to the list returned
     by Devices and remain valid until Refresh is called. }
   TMidiOutputTransport = class
   private
-    FBackend: TMidiOutputFrontendBackend;
+    FBackend: TMidiBackend;
     FDevices: TStringList;
     FRtOutput: TRtMidiOutput;
     FOpenIndex: Integer;
     FLastError: string;
   public
-    constructor Create(ABackend: TMidiOutputFrontendBackend);
+    constructor Create(ABackend: TMidiBackend);
     destructor Destroy; override;
     procedure Refresh;
     function Open(ADeviceIndex: Integer): Boolean;
@@ -29,14 +28,14 @@ type
     function SendShort(AStatus, AData1, AData2: Byte): Boolean;
     function SendSysEx(AStream: TMemoryStream): Boolean;
     function ErrorText: string;
-    property Backend: TMidiOutputFrontendBackend read FBackend;
+    property Backend: TMidiBackend read FBackend;
     property Devices: TStringList read FDevices;
     property OpenDeviceIndex: Integer read FOpenIndex;
   end;
 
 implementation
 
-constructor TMidiOutputTransport.Create(ABackend: TMidiOutputFrontendBackend);
+constructor TMidiOutputTransport.Create(ABackend: TMidiBackend);
 begin
   inherited Create;
   FBackend := ABackend;

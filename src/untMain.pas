@@ -261,7 +261,7 @@ type
     FMidiReader: TMidiInputReader;
     FMidiDevices: TMidiDeviceEnumerator;
     FMidiOutput: TMidiOutputTransport;
-    FMidiBackend: TMidiInputBackend;
+    FMidiBackend: TMidiBackend;
     FLoadingMidiSettings: Boolean;
     FLastMidiError: string;
     procedure RefreshMidiDevices;

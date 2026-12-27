@@ -7,16 +7,16 @@ interface
 uses SysUtils, MidiBackendPortMidiAPI, MidiBackendRtMidiAPI;
 
 type
-  TMidiInputBackend = (mibPortMidi, mibRtMidi, mibCoreMidi, mibAlsa, mibJack);
+  TMidiBackend = (mibPortMidi, mibRtMidi, mibCoreMidi, mibAlsa, mibJack);
 
-function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
-function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
-function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
-function MidiBackendFromName(const AName: string): TMidiInputBackend;
+function RtMidiApiForBackend(ABackend: TMidiBackend): LongInt;
+function MidiBackendAvailable(ABackend: TMidiBackend): Boolean;
+function MidiBackendDisplayName(ABackend: TMidiBackend): string;
+function MidiBackendFromName(const AName: string): TMidiBackend;
 
 implementation
 
-function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
+function RtMidiApiForBackend(ABackend: TMidiBackend): LongInt;
 begin
   case ABackend of
     mibCoreMidi: Result := 1;
@@ -27,7 +27,7 @@ begin
   end;
 end;
 
-function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
+function MidiBackendAvailable(ABackend: TMidiBackend): Boolean;
 begin
   case ABackend of
     mibPortMidi: Result := PortMidiAvailable;
@@ -38,7 +38,7 @@ begin
   end;
 end;
 
-function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
+function MidiBackendDisplayName(ABackend: TMidiBackend): string;
 begin
   case ABackend of
     mibPortMidi: Result := 'PortMidi';
@@ -51,7 +51,7 @@ begin
   end;
 end;
 
-function MidiBackendFromName(const AName: string): TMidiInputBackend;
+function MidiBackendFromName(const AName: string): TMidiBackend;
 begin
   if SameText(AName, 'CoreMIDI') then Exit(mibCoreMidi);
   if SameText(AName, 'ALSA Sequencer') then Exit(mibAlsa);

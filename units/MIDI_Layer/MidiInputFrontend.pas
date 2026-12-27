@@ -28,7 +28,7 @@ type
 
   TMidiInputReader = class(TThread)
   private
-    FBackend: TMidiInputBackend;
+    FBackend: TMidiBackend;
     FDeviceIndex: Integer;
     FPortMidiDeviceID: TPmDeviceID;
     FOnMidiData: TOnMidiInData;
@@ -64,7 +64,7 @@ type
   protected
     procedure Execute; override;
   public
-    constructor Create(ABackend: TMidiInputBackend; ADeviceIndex: Integer;
+    constructor Create(ABackend: TMidiBackend; ADeviceIndex: Integer;
       APortMidiDeviceID: TPmDeviceID; AOnMidiData: TOnMidiInData;
       AOnSysExData: TOnSysExData; AOnError: TOnMidiInputError);
     destructor Destroy; override;
@@ -111,7 +111,7 @@ begin
   inherited Destroy;
 end;
 
-constructor TMidiInputReader.Create(ABackend: TMidiInputBackend;
+constructor TMidiInputReader.Create(ABackend: TMidiBackend;
   ADeviceIndex: Integer; APortMidiDeviceID: TPmDeviceID;
   AOnMidiData: TOnMidiInData; AOnSysExData: TOnSysExData;
   AOnError: TOnMidiInputError);

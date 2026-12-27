@@ -12,7 +12,7 @@ uses
 type
   TMidiMonitorForm = class(TForm)
   private
-    FBackend: TMidiInputBackend;
+    FBackend: TMidiBackend;
     FInput: TMidiInputReader;
     FOutput: TMidiOutputTransport;
     FDevices: TMidiDeviceEnumerator;
@@ -35,7 +35,7 @@ type
       const AStream: TMemoryStream);
     procedure InputError(const AMessage: string);
     procedure AppendIncoming(const S: string);
-    function SelectedBackend: TMidiInputBackend;
+    function SelectedBackend: TMidiBackend;
     function DecodeHex(const S: string; out Data: TBytes;
       out ErrorText: string): Boolean;
     procedure StopInput;
@@ -196,16 +196,16 @@ end;
 
 procedure TMidiMonitorForm.RefreshBackends;
 var
-  B: TMidiInputBackend;
+  B: TMidiBackend;
 begin
   FBackendBox.Items.Clear;
-  for B := Low(TMidiInputBackend) to High(TMidiInputBackend) do
+  for B := Low(TMidiBackend) to High(TMidiBackend) do
     if MidiBackendAvailable(B) then
       FBackendBox.Items.Add(MidiBackendDisplayName(B));
   if FBackendBox.Items.Count > 0 then FBackendBox.ItemIndex := 0;
 end;
 
-function TMidiMonitorForm.SelectedBackend: TMidiInputBackend;
+function TMidiMonitorForm.SelectedBackend: TMidiBackend;
 begin
   Result := MidiBackendFromName(FBackendBox.Text);
 end;
