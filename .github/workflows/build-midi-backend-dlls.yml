@@ -1,0 +1,51 @@
+name: Build Windows MIDI backend DLLs
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - midi-transport-rtmidi-evaluation
+    paths:
+      - 'scripts/build-portmidi-windows.ps1'
+      - 'scripts/build-rtmidi-windows.ps1'
+      - '.github/workflows/build-midi-backend-dlls.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.architecture }} backend DLLs
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        architecture: [x64, Win32]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build PortMidi
+        shell: pwsh
+        run: .\scripts\build-portmidi-windows.ps1 -Architecture ${{ matrix.architecture }}
+
+      - name: Build RtMidi
+        shell: pwsh
+        run: .\scripts\build-rtmidi-windows.ps1 -Architecture ${{ matrix.architecture }}
+
+      - name: Stage runtime DLLs
+        shell: pwsh
+        run: |
+          $stage = "backend-dlls/${{ matrix.architecture }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "bin/PortMidi/${{ matrix.architecture }}/portmidi.dll" $stage
+          Copy-Item "bin/RtMidi/${{ matrix.architecture }}/rtmidi.dll" $stage
+          Get-ChildItem $stage | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize
+
+      - name: Upload backend DLLs
+        uses: actions/upload-artifact@v4
+        with:
+          name: PSS-Revive-MIDI-backends-${{ matrix.architecture }}
+          path: backend-dlls/${{ matrix.architecture }}/*
+          if-no-files-found: error
+          retention-days: 30
