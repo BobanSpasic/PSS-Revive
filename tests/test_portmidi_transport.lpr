@@ -4,7 +4,7 @@ program test_portmidi_transport;
 
 uses
   Classes, SysUtils, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackend,
-  MidiInputFrontend;
+  MidiInputFrontend, MidiProtocol;
 
 procedure Check(const ACondition: boolean; const AMessage: string);
 begin
