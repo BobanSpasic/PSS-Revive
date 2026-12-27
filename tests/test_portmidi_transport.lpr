@@ -3,7 +3,8 @@ program test_portmidi_transport;
 {$mode objfpc}{$H+}
 
 uses
-  Classes, SysUtils, untPortMIDI, untPortMidiDyn, untMidiInputThread;
+  Classes, SysUtils, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackend,
+  MidiInputFrontend;
 
 procedure Check(const ACondition: boolean; const AMessage: string);
 begin

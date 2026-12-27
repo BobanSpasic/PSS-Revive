@@ -1,26 +1,26 @@
-unit MidiTransport;
+unit MidiOutputFrontend;
 
 {$mode objfpc}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, untMidiInputThread, untPortMIDI, untPortMidiDyn, untRtMidiOutput;
+  Classes, SysUtils, MidiInputFrontend, MidiBackendPortMidi, MidiBackendPortMidiAPI, MidiBackendRtMidi;
 
 type
-  TMidiTransportBackend = TMidiInputBackend;
+  TMidiOutputFrontendBackend = TMidiInputBackend;
 
   { Backend-neutral output facade. Device indices refer to the list returned
     by Devices and remain valid until Refresh is called. }
   TMidiOutputTransport = class
   private
-    FBackend: TMidiTransportBackend;
+    FBackend: TMidiOutputFrontendBackend;
     FDevices: TStringList;
     FRtOutput: TRtMidiOutput;
     FOpenIndex: Integer;
     FLastError: string;
   public
-    constructor Create(ABackend: TMidiTransportBackend);
+    constructor Create(ABackend: TMidiOutputFrontendBackend);
     destructor Destroy; override;
     procedure Refresh;
     function Open(ADeviceIndex: Integer): Boolean;
@@ -28,14 +28,14 @@ type
     function SendShort(AStatus, AData1, AData2: Byte): Boolean;
     function SendSysEx(AStream: TMemoryStream): Boolean;
     function ErrorText: string;
-    property Backend: TMidiTransportBackend read FBackend;
+    property Backend: TMidiOutputFrontendBackend read FBackend;
     property Devices: TStringList read FDevices;
     property OpenDeviceIndex: Integer read FOpenIndex;
   end;
 
 implementation
 
-constructor TMidiOutputTransport.Create(ABackend: TMidiTransportBackend);
+constructor TMidiOutputTransport.Create(ABackend: TMidiOutputFrontendBackend);
 begin
   inherited Create;
   FBackend := ABackend;

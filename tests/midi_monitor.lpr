@@ -4,8 +4,8 @@ program midi_monitor;
 
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
-  Classes, SysUtils, untPortMidiDyn, untPortMIDI, untRtMidiAPI,
-  untMidiInputThread;
+  Classes, SysUtils, MidiBackendPortMidiAPI, MidiBackendPortMidi, MidiBackendRtMidiAPI,
+  MidiBackend, MidiInputFrontend, MidiDeviceFrontend;
 
 type
   TMidiMonitor = class

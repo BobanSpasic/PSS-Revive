@@ -1,19 +1,16 @@
-unit untMidiInputThread;
+unit MidiInputFrontend;
 
 {$mode objfpc}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, untPortMidiDyn, untRtMidiAPI;
+  Classes, SysUtils, MidiBackend, MidiBackendPortMidiAPI,
+  MidiBackendRtMidiAPI, MidiBackendPortMidi;
 
 type
   TMidiInputBackend = (mibPortMidi, mibRtMidi, mibCoreMidi, mibAlsa, mibJack);
 
-function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
-function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
-function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
-function MidiBackendFromName(const AName: string): TMidiInputBackend;
 
 type
   TOnMidiInData = procedure(const ADeviceIndex: integer;
@@ -81,60 +78,7 @@ type
   end;
 
 implementation
-
-function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
-begin
-  case ABackend of
-    mibCoreMidi: Result := 1;
-    mibAlsa: Result := 2;
-    mibJack: Result := 3;
-  else
-    Result := 0;
-  end;
-end;
-
-function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
-begin
-  case ABackend of
-    mibPortMidi: Result := PortMidiAvailable;
-    mibRtMidi: Result := RtMidiAvailable;
-    mibJack: Result := False; // Experimental until JACK server lifecycle is tested.
-  else
-    Result := RtMidiApiAvailable(RtMidiApiForBackend(ABackend));
-  end;
-end;
-
-function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
-begin
-  case ABackend of
-    mibPortMidi: Result := 'PortMidi';
-    mibRtMidi: Result := 'RtMidi (automatic)';
-    mibCoreMidi: Result := 'CoreMIDI';
-    mibAlsa: Result := 'ALSA Sequencer';
-    mibJack: Result := 'JACK MIDI';
-  else
-    Result := 'Unknown MIDI backend';
-  end;
-end;
-
-function MidiBackendFromName(const AName: string): TMidiInputBackend;
-begin
-  if SameText(AName, 'CoreMIDI') then Exit(mibCoreMidi);
-  if SameText(AName, 'ALSA Sequencer') then Exit(mibAlsa);
-  if SameText(AName, 'JACK MIDI') then Exit(mibJack);
-  if SameText(AName, 'RtMidi') or SameText(AName, 'RtMidi (automatic)') then
-    Exit(mibRtMidi);
-  Result := mibPortMidi;
-end;
-
-const
-  MAX_PENDING_EVENTS = 4096;
-  MAX_PENDING_SYSEX_BYTES = 16 * 1024 * 1024;
-  MAX_SYSEX_MESSAGE_BYTES = 1024 * 1024;
-  SYSEX_TIMEOUT_MS = 30000;
-
-procedure RtMidiInputCallback(TimeStamp: Double; MessageData: PByte;
-  MessageSize: SizeUInt; UserData: Pointer); cdecl;
+sageSize: SizeUInt; UserData: Pointer); cdecl;
 var
   Reader: TMidiInputReader;
   Data: array of Byte;

@@ -1,17 +1,17 @@
-unit untPortMIDI;
+unit MidiBackendPortMidi;
 
 {$mode objfpc}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, untPortMidiDyn;
+  Classes, SysUtils, MidiBackendPortMidiAPI;
 
 type
   PmError = TPmError;
   PmDeviceID = TPmDeviceID;
   PortMidiStream = TPortMidiStream;
-  PPMDeviceInfo = untPortMidiDyn.PPMDeviceInfo;
+  PPMDeviceInfo = MidiBackendPortMidiAPI.PPMDeviceInfo;
 
   TMidiDevices = class
   private

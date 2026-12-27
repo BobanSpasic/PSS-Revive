@@ -4,9 +4,9 @@ program test_midi_backend_compile;
 
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
-  Classes, SysUtils, untPortMidiDyn, untPortMIDI, untRtMidiAPI,
-  untRtMidiOutput, untMidiInputThread, untMidiDeviceEnumerator,
-  MidiTransport;
+  Classes, SysUtils, MidiBackendPortMidiAPI, MidiBackendPortMidi, MidiBackendRtMidiAPI,
+  MidiBackendRtMidi, MidiBackend, MidiInputFrontend, MidiDeviceFrontend,
+  MidiOutputFrontend;
 
 var
   Reader: TMidiInputReader;

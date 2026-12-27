@@ -1,11 +1,11 @@
-unit untMidiDeviceEnumerator;
+unit MidiDeviceFrontend;
 
 {$mode objfpc}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, untMidiInputThread, untPortMidiDyn, untRtMidiAPI;
+  Classes, SysUtils, MidiInputFrontend, MidiBackendPortMidiAPI, MidiBackendRtMidiAPI;
 
 type
   { Enumerates devices through the selected native backend. For PortMidi,

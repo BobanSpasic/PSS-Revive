@@ -100,31 +100,31 @@
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\untPortMIDI.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiBackendPortMidi.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\untPortMidiDyn.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiBackendPortMidiAPI.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\untRtMidiAPI.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiBackendRtMidiAPI.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\untRtMidiOutput.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiBackendRtMidi.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\untMidiInputThread.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiInputFrontend.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\untMidiDeviceEnumerator.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiDeviceFrontend.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
-        <Filename Value="..\units\MIDI_Layer\MidiTransport.pas"/>
+        <Filename Value="..\units\MIDI_Layer\MidiOutputFrontend.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
       <Unit>
@@ -170,6 +170,7 @@
         <Filename Value="..\units\untConversions.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
+    <Unit><Filename Value="..\units\MIDI_Layer\MidiBackend.pas"/><IsPartOfProject Value="True"/></Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>

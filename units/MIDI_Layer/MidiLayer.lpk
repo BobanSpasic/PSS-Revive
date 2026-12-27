@@ -1,0 +1,21 @@
+<?xml version="1.0"?>
+<CONFIG>
+  <Package Version="4">
+    <Name Value="MidiOutputFrontend"/>
+    <Type Value="RunTimeOnly"/>
+    <CompilerOptions>
+      <SearchPaths>
+        <OtherUnitFiles Value="."/>
+      </SearchPaths>
+    </CompilerOptions>
+    <Files Count="7">
+      <Item1><Filename Value="MidiBackendPortMidiAPI.pas"/><UnitName Value="MidiBackendPortMidiAPI"/></Item1>
+      <Item2><Filename Value="MidiBackendRtMidiAPI.pas"/><UnitName Value="MidiBackendRtMidiAPI"/></Item2>
+      <Item3><Filename Value="MidiBackendPortMidi.pas"/><UnitName Value="MidiBackendPortMidi"/></Item3>
+      <Item4><Filename Value="MidiBackendRtMidi.pas"/><UnitName Value="MidiBackendRtMidi"/></Item4>
+      <Item5><Filename Value="MidiInputFrontend.pas"/><UnitName Value="MidiInputFrontend"/></Item5>
+      <Item6><Filename Value="MidiDeviceFrontend.pas"/><UnitName Value="MidiDeviceFrontend"/></Item6>
+      <Item7><Filename Value="MidiOutputFrontend.pas"/><UnitName Value="MidiOutputFrontend"/></Item7>
+    </Files>
+  </Package>
+</CONFIG>

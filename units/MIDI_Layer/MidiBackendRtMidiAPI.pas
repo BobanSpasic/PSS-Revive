@@ -1,4 +1,4 @@
-unit untRtMidiAPI;
+unit MidiBackendRtMidiAPI;
 
 {$mode objfpc}{$H+}
 {$packrecords c}

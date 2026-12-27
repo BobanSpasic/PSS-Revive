@@ -1,11 +1,11 @@
-unit untRtMidiOutput;
+unit MidiBackendRtMidi;
 
 {$mode objfpc}{$H+}
 
 interface
 
 uses
-  Classes, SysUtils, untRtMidiAPI, untPortMIDI, untPortMidiDyn;
+  Classes, SysUtils, MidiBackendRtMidiAPI, MidiBackendPortMidi, MidiBackendPortMidiAPI;
 
 type
   TRtMidiOutput = class

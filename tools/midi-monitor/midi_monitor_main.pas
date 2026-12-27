@@ -6,8 +6,8 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, StdCtrls, ExtCtrls, ComCtrls, Dialogs,
-  untPortMidiDyn, untPortMIDI, untRtMidiAPI, untMidiInputThread,
-  MidiTransport;
+  MidiBackendPortMidiAPI, MidiBackendPortMidi, MidiBackendRtMidiAPI, MidiInputFrontend,
+  MidiOutputFrontend;
 
 type
   TMidiMonitorForm = class(TForm)
