@@ -599,12 +599,13 @@ var
   i: integer;
   err: PmError;
 begin
-  for i := 0 to
-    {$IFDEF WINDOWS}MIDI.MidiInput.Devices.Count - 1 do
-      MIDI.MidiInput.Close(i);
-    {$ELSE}untPortMIDI.MidiInput.Devices.Count - 1 do
-      untPortMIDI.MidiInput.Close(i);
-    {$ENDIF}
+  {$IFDEF WINDOWS}
+  for i := 0 to MIDI.MidiInput.Devices.Count - 1 do
+    MIDI.MidiInput.Close(i);
+  {$ELSE}
+  for i := 0 to untPortMIDI.MidiInput.Devices.Count - 1 do
+    untPortMIDI.MidiInput.Close(i);
+  {$ENDIF}
   if cbMidiIn.ItemIndex <> -1 then
   begin
     FMidiIn := cbMidiIn.Text;
