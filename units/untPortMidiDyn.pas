@@ -97,7 +97,7 @@ end;
 
 function LoadPortMidi: Boolean;
 var
-  Names: array[0..5] of string;
+  Names: array[0..7] of string;
   I: Integer;
 begin
   Result := False;
@@ -105,10 +105,16 @@ begin
   Names[0] := 'portmidi.dll'; Names[1] := 'libportmidi.dll';
   {$ELSE}
     {$IFDEF DARWIN}
-    Names[0] := 'libportmidi.dylib'; Names[1] := 'portmidi';
+    Names[0] := 'libportmidi.dylib';
+    Names[1] := '/opt/homebrew/lib/libportmidi.dylib';
+    Names[2] := '/usr/local/lib/libportmidi.dylib';
+    Names[3] := 'portmidi';
     {$ELSE}
-    Names[0] := 'libportmidi.so'; Names[1] := 'libportmidi.so.2';
-    Names[2] := 'portmidi';
+    Names[0] := 'libportmidi.so';
+    Names[1] := '/usr/local/lib/libportmidi.so';
+    Names[2] := 'libportmidi.so.2';
+    Names[3] := 'libportmidi.so.0';
+    Names[4] := 'portmidi';
     {$ENDIF}
   {$ENDIF}
   for I := Low(Names) to High(Names) do
