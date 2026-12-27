@@ -265,6 +265,11 @@ type
     FMidiBackend: TMidiBackend;
     FLoadingMidiSettings: Boolean;
     FLastMidiError: string;
+    FEditorUpdateDepth: Integer;
+    FGraphRefreshPending: Boolean;
+    procedure BeginEditorUpdate;
+    procedure EndEditorUpdate;
+    procedure RequestGraphRefresh;
     procedure RefreshMidiDevices;
     procedure StopMidiInput;
     procedure CloseMidiOutput;
@@ -493,55 +498,63 @@ var
   dtSgn, dtVal: integer;
 begin
   Randomize;
-  LoadingBank := True; //stop Live Preview
-  M_MUL.Position := trunc((M_MUL.Max + 1) * Random);
-  dtSgn := Random(2);
-  dtVal := trunc((M_DT1.Max + 1) * Random);
-  if dtSgn = 1 then dtVal := -dtVal;
-  M_DT1.Position := dtVal;
-  M_DT2.Position := trunc((M_DT2.Max + 1) * Random);
-  M_SIN_TBL.Position := trunc((M_SIN_TBL.Max + 1) * Random);
-  M_AM_EN.Position := trunc((M_AM_EN.Max + 1) * Random);
+  LoadingBank := True; //stop Live Preview while changing the complete voice
+  BeginEditorUpdate;
+  try
+    M_MUL.Position := trunc((M_MUL.Max + 1) * Random);
+    dtSgn := Random(2);
+    dtVal := trunc((M_DT1.Max + 1) * Random);
+    if dtSgn = 1 then dtVal := -dtVal;
+    M_DT1.Position := dtVal;
+    M_DT2.Position := trunc((M_DT2.Max + 1) * Random);
+    M_SIN_TBL.Position := trunc((M_SIN_TBL.Max + 1) * Random);
+    M_AM_EN.Position := trunc((M_AM_EN.Max + 1) * Random);
 
-  M_AR.Position := max(30, trunc((M_AR.Max + 1) * Random));
-  M_D1R.Position := trunc((M_D1R.Max + 1) * Random);
-  M_D1L.Position := trunc((M_D1L.Max + 1) * Random);
-  M_D2R.Position := trunc((M_D2R.Max + 1) * Random);
-  M_RR.Position := trunc((M_RR.Max + 1) * Random);
-  M_SRR.Position := trunc((M_SRR.Max + 1) * Random);
-  M_RKS.Position := trunc((M_RKS.Max + 1) * Random);
-  M_LKS_LO.Position := trunc((M_LKS_LO.Max + 1) * Random);
-  M_LKS_HI.Position := trunc((M_LKS_HI.Max + 1) * Random);
-  M_FB.Position := trunc((M_FB.Max + 1) * Random);
-  M_TL.Position := trunc((M_TL.Max + 1) * Random);
+    M_AR.Position := max(30, trunc((M_AR.Max + 1) * Random));
+    M_D1R.Position := trunc((M_D1R.Max + 1) * Random);
+    M_D1L.Position := trunc((M_D1L.Max + 1) * Random);
+    M_D2R.Position := trunc((M_D2R.Max + 1) * Random);
+    M_RR.Position := trunc((M_RR.Max + 1) * Random);
+    M_SRR.Position := trunc((M_SRR.Max + 1) * Random);
+    M_RKS.Position := trunc((M_RKS.Max + 1) * Random);
+    M_LKS_LO.Position := trunc((M_LKS_LO.Max + 1) * Random);
+    M_LKS_HI.Position := trunc((M_LKS_HI.Max + 1) * Random);
+    M_FB.Position := trunc((M_FB.Max + 1) * Random);
+    M_TL.Position := trunc((M_TL.Max + 1) * Random);
 
-  C_MUL.Position := trunc((C_MUL.Max + 1) * Random);
-  dtSgn := trunc(Random);
-  dtVal := trunc((C_DT1.Max + 1) * Random);
-  if dtSgn > 0 then dtVal := -dtVal;
-  C_DT1.Position := dtVal;
-  C_DT2.Position := trunc((C_DT2.Max + 1) * Random);
-  C_SIN_TBL.Position := trunc((C_SIN_TBL.Max + 1) * Random);
-  C_AM_EN.Position := trunc((C_AM_EN.Max + 1) * Random);
+    C_MUL.Position := trunc((C_MUL.Max + 1) * Random);
+    dtSgn := trunc(Random);
+    dtVal := trunc((C_DT1.Max + 1) * Random);
+    if dtSgn > 0 then dtVal := -dtVal;
+    C_DT1.Position := dtVal;
+    C_DT2.Position := trunc((C_DT2.Max + 1) * Random);
+    C_SIN_TBL.Position := trunc((C_SIN_TBL.Max + 1) * Random);
+    C_AM_EN.Position := trunc((C_AM_EN.Max + 1) * Random);
 
-  C_AR.Position := max(30, trunc((C_AR.Max + 1) * Random));
-  C_D1R.Position := trunc((C_D1R.Max + 1) * Random);
-  C_D1L.Position := trunc((C_D1L.Max + 1) * Random);
-  C_D2R.Position := trunc((C_D2R.Max + 1) * Random);
-  C_RR.Position := trunc((C_RR.Max + 1) * Random);
-  C_SRR.Position := trunc((C_SRR.Max + 1) * Random);
-  C_RKS.Position := trunc((C_RKS.Max + 1) * Random);
-  C_LKS_LO.Position := trunc((C_LKS_LO.Max + 1) * Random);
-  C_LKS_HI.Position := trunc((C_LKS_HI.Max + 1) * Random);
-  C_TL.Position := 90;
+    C_AR.Position := max(30, trunc((C_AR.Max + 1) * Random));
+    C_D1R.Position := trunc((C_D1R.Max + 1) * Random);
+    C_D1L.Position := trunc((C_D1L.Max + 1) * Random);
+    C_D2R.Position := trunc((C_D2R.Max + 1) * Random);
+    C_RR.Position := trunc((C_RR.Max + 1) * Random);
+    C_SRR.Position := trunc((C_SRR.Max + 1) * Random);
+    C_RKS.Position := trunc((C_RKS.Max + 1) * Random);
+    C_LKS_LO.Position := trunc((C_LKS_LO.Max + 1) * Random);
+    C_LKS_HI.Position := trunc((C_LKS_HI.Max + 1) * Random);
+    C_TL.Position := 90;
 
-  PMS.Position := trunc((PMS.Max + 1) * Random);
-  AMS.Position := trunc((AMS.Max + 1) * Random);
-  VDT.Position := trunc((VDT.Max + 1) * Random);
-  V.Position := trunc((V.Max + 1) * Random);
-  LoadingBank := False; //leave one slider to triger the LivePreview if set
+    PMS.Position := trunc((PMS.Max + 1) * Random);
+    AMS.Position := trunc((AMS.Max + 1) * Random);
+    VDT.Position := trunc((VDT.Max + 1) * Random);
+    V.Position := trunc((V.Max + 1) * Random);
+
+    RequestGraphRefresh;
+  finally
+    EndEditorUpdate;
+    LoadingBank := False;
+  end;
+
+  // Preserve the original single final Live Preview trigger.
   S.Position := trunc((S.Max + 1) * Random);
-
 end;
 
 procedure TfrmMain.alBankClick(Sender: TObject);
@@ -1201,42 +1214,28 @@ var
   i: integer;
   currVal: integer;
   minVal, maxVal: integer;
-  voiceStream: TMemoryStream;
 begin
+  currVal := StrToIntDef(UTF8StringReplace(trim((Sender as TMaskEdit).Text),
+    '_', '', [rfReplaceAll]), 0);
+
   for i := 0 to pnBankSlots.ControlCount - 1 do
     if (pnBankSlots.Controls[i].Tag = (Sender as TMaskEdit).Tag) and
       (pnBankSlots.Controls[i] is TECSlider) then
     begin
-      currVal := StrToIntDef(UTF8StringReplace(trim((Sender as TMaskEdit).Text),
-        '_', '', [rfReplaceAll]), 0);
       minVal := trunc((pnBankSlots.Controls[i] as TECSlider).Min);
       maxVal := trunc((pnBankSlots.Controls[i] as TECSlider).Max);
       if currVal > maxVal then currVal := maxVal;
       if currVal < minVal then currVal := minVal;
+
+      // A changed slider raises SliderChange, which performs the one and
+      // only Live Preview transmission. Do not send a second copy here.
       (pnBankSlots.Controls[i] as TECSlider).Position := currVal;
+      Break;
     end;
 
-  if cbLivePreview.Checked and not LoadingBank then
-  begin
-    GUIToVoice(CurrentBank);
-    if FMidiOutInt <> -1 then
-    begin
-      try
-        voiceStream := TMemoryStream.Create;
-        FEditVoice.SysExVoiceToStream(CurrentBank, voiceStream);
-        frmMIDILog.OutLog('Live preview: ' + StreamToVCEDHex(voiceStream));
-        SendMidiSysEx(voiceStream);
-        SendMidiShort($C0, 99 + CurrentBank, 0);
-      finally
-        voiceStream.Free;
-      end;
-    end
-    else
-    begin
-      ShowMessage('Please set-up the MIDI Output first');
-      pcFilesDatabase.ActivePage := tsSettings;
-    end;
-  end;
+  // Also normalize the edit when the clamped value equals the current slider
+  // position and therefore no slider change event is generated.
+  (Sender as TMaskEdit).Text := IntToStr(currVal);
 end;
 
 procedure TfrmMain.M_LKSChange(Sender: TObject);
@@ -1286,9 +1285,33 @@ begin
   end;
 end;
 
+procedure TfrmMain.BeginEditorUpdate;
+begin
+  Inc(FEditorUpdateDepth);
+end;
+
+procedure TfrmMain.EndEditorUpdate;
+begin
+  if FEditorUpdateDepth <= 0 then Exit;
+  Dec(FEditorUpdateDepth);
+  if (FEditorUpdateDepth = 0) and FGraphRefreshPending then
+  begin
+    FGraphRefreshPending := False;
+    RefreshGraph;
+  end;
+end;
+
+procedure TfrmMain.RequestGraphRefresh;
+begin
+  if FEditorUpdateDepth > 0 then
+    FGraphRefreshPending := True
+  else
+    RefreshGraph;
+end;
+
 procedure TfrmMain.SliderChange(Sender: TObject);
 begin
-  RefreshGraph;
+  RequestGraphRefresh;
   SliderLinkedEdit(Sender);
 end;
 
@@ -1567,7 +1590,13 @@ var
   dtSgn: integer;
   dtVal: integer;
   i: integer;
+var
+  PreviousLoadingBank: Boolean;
 begin
+  PreviousLoadingBank := LoadingBank;
+  LoadingBank := True;
+  BeginEditorUpdate;
+  try
   //FBank.GetVoice(aVoiceNr, FEditVoice);    //just VMEM
   FEditVoice.Set_VCED_Params(FBank.GetVCED(aVoiceNr)); //VMEM and VCED
   untVMEM_View.VoiceName := 'Bank ' + IntToStr(CurrentBank) + ' - ' +
@@ -1627,9 +1656,15 @@ begin
 
   for i := 0 to pnBankSlots.ControlCount - 1 do
     if (pnBankSlots.Controls[i] is TECSlider) then
-    begin
       SliderLinkedEdit(pnBankSlots.Controls[i] as TECSlider);
-    end;
+
+  // Ensure the chart is refreshed once even when all slider values were
+  // already equal to the values being loaded.
+  RequestGraphRefresh;
+  finally
+    EndEditorUpdate;
+    LoadingBank := PreviousLoadingBank;
+  end;
 end;
 
 procedure TfrmMain.GUIToVoice(aVoiceNr: integer);
