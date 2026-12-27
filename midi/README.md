@@ -1,0 +1,158 @@
+# PSS MIDI Transport (reusable Free Pascal units)
+
+This directory documents the reusable MIDI transport package included in this
+repository. The transport units have no dependency on PSS-Revive's voice,
+database, editor, or LCL form units. They can be used by Lazarus applications,
+plain Free Pascal programs, and other FPC GUI applications.
+
+## Package contents
+
+The Lazarus runtime package is `PSSMidiTransport.lpk`. It packages these
+backend-neutral transport responsibilities:
+
+- `untPortMidiDyn`: optional, dynamically loaded PortMidi C API.
+- `untRtMidiAPI`: optional, dynamically loaded RtMidi C API.
+- `untPortMIDI`: PortMidi device enumeration and output transport.
+- `untRtMidiOutput`: RtMidi output transport.
+- `untMidiInputThread`: threaded input, SysEx assembly, and event delivery.
+
+No PortMidi or RtMidi library is statically linked. Install the runtime library
+for the backend you intend to use; the application can check
+`PortMidiAvailable` / `RtMidiAvailable` at runtime.
+
+## MIDI input thread and GUI notification
+
+Create `TMidiInputReader` with the selected backend, device index, PortMidi
+device ID (use `pmNoDevice` for RtMidi), and event handlers. Call
+`StartAndWait` to start the worker and wait only for the port-open result.
+MIDI reception then continues on a background thread.
+
+The worker **never calls GUI controls**. It copies/assembles incoming data,
+places an event in a protected queue, and schedules `DispatchPending` using
+Free Pascal's `TThread.Queue`. The queued handler runs on the main thread.
+This is not a Windows message API: it is part of the cross-platform FPC thread
+runtime and works on Windows, Linux, macOS and BSD.
+
+Example:
+
+```pascal
+procedure TMainForm.SysExReceived(const ADeviceIndex: Integer;
+  const AStream: TMemoryStream);
+begin
+  // This handler is dispatched on the main/UI thread.
+  // Consume or copy AStream here; it is owned by the transport and is freed
+  // immediately after this handler returns.
+  Memo1.Lines.Add(Format('Received SysEx: %d bytes', [AStream.Size]));
+end;
+
+procedure TMainForm.StartMidiInput;
+begin
+  FInput := TMidiInputReader.Create(mibPortMidi, 0,
+    MidiInput.DeviceID(0), @MidiShortReceived, @SysExReceived, @MidiError);
+  if not FInput.StartAndWait then
+    raise Exception.Create(FInput.ErrorText);
+end;
+```
+
+The event signatures are declared in `untMidiInputThread`:
+- `TOnMidiInData`: short MIDI messages.
+- `TOnSysExData`: complete SysEx messages.
+- `TOnMidiInputError`: asynchronous input errors.
+
+The SysEx stream is **borrowed for the duration of the callback**. Do not free
+it or retain the pointer; call `CopyFrom` / `SaveToStream` into an
+application-owned stream if it must outlive the callback.
+
+### GUI event-loop requirements
+
+- **Lazarus/LCL:** use the normal LCL application loop. LCL services queued
+  thread calls on the main thread.
+- **Plain FPC console program:** call `CheckSynchronize` regularly in the
+  main loop (the monitor example does this).
+- **Other FPC GUI frameworks:** their main loop must service FPC's
+  synchronization queue, typically by calling `CheckSynchronize` from a
+  main-thread timer/event-loop hook. Never call GUI methods from the MIDI
+  callback thread.
+
+The worker can be stopped with `StopAndWait`; stop it before destroying the
+form or its event-handler target. Free the reader before unloading the
+transport units.
+
+## Output example
+
+PortMidi output:
+
+```pascal
+var
+  OutPort: Integer;
+  Err: PmError;
+begin
+  MidiOutput.Refresh;
+  OutPort := 0; // selected item from MidiOutput.Devices
+  Err := MidiOutput.Open(OutPort);
+  if Err <> pmNoError then
+    raise Exception.Create(MidiErrorText(Err));
+  try
+    Err := MidiOutput.SendShort(OutPort, $90, 60, 100);
+    if Err <> pmNoError then
+      raise Exception.Create(MidiErrorText(Err));
+    // SendSysEx accepts one or more concatenated complete F0...F7 frames.
+  finally
+    MidiOutput.Close(OutPort);
+  end;
+end;
+```
+
+RtMidi output:
+
+```pascal
+var
+  OutPort: TRtMidiOutput;
+begin
+  OutPort := TRtMidiOutput.Create;
+  try
+    OutPort.Refresh;
+    if not OutPort.Open(0) then
+      raise Exception.Create(OutPort.ErrorText);
+    if not OutPort.SendShort($90, 60, 100) then
+      raise Exception.Create(OutPort.ErrorText);
+    // SendSysEx accepts complete F0...F7 frames.
+  finally
+    OutPort.Free;
+  end;
+end;
+```
+
+The two output classes intentionally expose simple operations but have
+backend-specific return types. Applications selecting a backend should wrap
+these calls in their own small adapter or use the corresponding backend
+directly. A future stable unified facade can be added without changing these
+low-level units.
+
+## Build and dependencies
+
+Open `PSSMidiTransport.lpk` in Lazarus and add it as a dependency to the
+application package/project. For command-line FPC builds, add the repository's
+`units` directory to the unit search path, for example:
+
+```sh
+fpc -Fu/path/to/PSS-Revive/units your_app.lpr
+```
+
+On Unix, programs using threads should include `cthreads` as the first unit
+in the program's `uses` clause. Runtime libraries must match the process
+architecture. The Windows build scripts in `../scripts` produce x64 DLLs.
+
+## Lifecycle and threading rules
+
+1. Open/close and send operations should be serialized by the application;
+   do not call them concurrently on the same output object.
+2. Each `TMidiInputReader` owns its input connection and worker lifecycle.
+3. RtMidi's native callback copies the exact message bytes and queues them;
+   it does not call the RtMidi C wrapper from the callback thread.
+4. Stop and free input readers before destroying callback targets or
+   terminating the application.
+5. Do not unload PortMidi/RtMidi while any transport object is alive.
+
+See [the backend evaluation](../docs/MIDI_BACKEND_EVALUATION.md) for
+implementation details and known platform/hardware test limitations.
