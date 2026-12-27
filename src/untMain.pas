@@ -21,7 +21,8 @@ uses
   TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport,
   MidiBackendPortMidiAPI, MidiBackend, MidiInputFrontend, MidiDeviceFrontend, MidiOutputFrontend
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
-  untMiniINI, untPopUp, untVMEM_View, untLog, untConversions;
+  untMiniINI, untPopUp, untVMEM_View, untLog, untConversions,
+  untEnvelopeGraph;
 
 type
 
@@ -420,8 +421,6 @@ end;
 procedure TfrmMain.RefreshGraph;
 const
   PlotWidth = 256.0;
-  MinimumStageWidth = 12.0;
-  VariableStageWidth = PlotWidth - (4 * MinimumStageWidth);
   EnvelopeMaximum = 15;
 var
   M_off, C_off: integer;
@@ -429,30 +428,16 @@ var
   procedure BuildEnvelope(ASeries: TLineSeries; AAttackRate, ADecay1Rate,
     ADecay2Rate, ADecay1Level, AReleaseRate, AOffset: integer);
   var
-    StageWeight: array[0..3] of double;
     StageWidth: array[0..3] of double;
-    WeightTotal: double;
     X: double;
-    I: integer;
   begin
-    // Symbolic only: faster rates receive less horizontal space.
-    StageWeight[0] := EnsureRange(63 - AAttackRate, 0, 63);
-    StageWeight[1] := EnsureRange(63 - ADecay1Rate, 0, 63);
-    StageWeight[2] := EnsureRange(63 - ADecay2Rate, 0, 63);
-    StageWeight[3] := EnsureRange(15 - AReleaseRate, 0, 15);
-
-    WeightTotal := 0;
-    for I := Low(StageWeight) to High(StageWeight) do
-      WeightTotal := WeightTotal + StageWeight[I];
-
-    for I := Low(StageWidth) to High(StageWidth) do
-    begin
-      if WeightTotal > 0 then
-        StageWidth[I] := MinimumStageWidth +
-          (VariableStageWidth * StageWeight[I] / WeightTotal)
-      else
-        StageWidth[I] := PlotWidth / Length(StageWidth);
-    end;
+    // Each stage is scaled independently. This is a symbolic visual aid,
+    // not a conversion to milliseconds. Identical rates always have the
+    // same width, regardless of the other envelope parameters.
+    StageWidth[0] := SymbolicEnvelopeStageWidth(AAttackRate, 63);
+    StageWidth[1] := SymbolicEnvelopeStageWidth(ADecay1Rate, 63);
+    StageWidth[2] := SymbolicEnvelopeStageWidth(ADecay2Rate, 63);
+    StageWidth[3] := SymbolicEnvelopeStageWidth(AReleaseRate, 15);
 
     ASeries.Clear;
     X := 0;
