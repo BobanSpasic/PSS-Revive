@@ -34,13 +34,13 @@ Priority: Critical / High. Address these before release packaging.
 
 | ID | Priority | Status | Task |
 |---|---|---|---|
-| A-01 | Critical | Open | Fix hexadecimal SysEx parsing in `untSysExUtils.pas`. The digit table appears to omit zero; invalid input handling also appears able to return success or continue after an error. Replace or consolidate with a tested parser. |
+| A-01 | Critical | Needs verification | Fix hexadecimal SysEx parsing in `untSysExUtils.pas`. The digit table appears to omit zero; invalid input handling also appears able to return success or continue after an error. Replace or consolidate with a tested parser. |
 | A-02 | Critical | Needs verification | Audit `TPSSx80VoiceContainer.GetChecksum`: review indicates the result may be 128, although SysEx data bytes must be 7-bit. Confirm the checksum convention against Yamaha/PSS documentation and known-good files, then mask/correct if required. |
-| A-03 | High | Open | Fix `SameArrays` in `untUtils.pas`: compare array lengths and every element, including the final element. Add empty, unequal-length, first/middle/final mismatch tests. |
-| A-04 | High | Open | Fix random detune sign generation in `untMain.pas`: `trunc(Random)` always yields zero. Use a correct two-state random choice and test both signs. |
+| A-03 | High | Needs verification | Fix `SameArrays` in `untUtils.pas`: compare array lengths and every element, including the final element. Add empty, unequal-length, first/middle/final mismatch tests. |
+| A-04 | High | Needs verification | Fix random detune sign generation in `untMain.pas`: `trunc(Random)` always yields zero. Use a correct two-state random choice and test both signs. |
 | A-05 | High | Needs verification | Audit `Ved2Syx` and `SysExVoiceToStream` bank numbering. Review suggests passing 0 and subtracting 1 may encode bank 7 unexpectedly. Confirm intended 0-based/1-based conventions and add a fixture test. |
 | A-06 | High | Needs verification | Inspect the received-voice GUI refresh condition. Review suggests an editor refresh may be gated on receiving voice 5. Confirm intended behavior for all voice slots and fix if necessary. |
-| A-07 | High | Open | Harden `Load_VMEM_FromStream` bounds checks. Validate remaining bytes before every read and reject truncated or oversized input cleanly. |
+| A-07 | High | Needs verification | Harden `Load_VMEM_FromStream` bounds checks. Validate remaining bytes before every read and reject truncated or oversized input cleanly. |
 | A-08 | High | Open | Make bank loading transactional at the application level: validate the complete input before modifying live bank state; report errors instead of silently suppressing exceptions; avoid partial updates. |
 | A-09 | High | Open | Validate SysEx framing, payload length, 7-bit data constraints, and checksum before accepting voice/bank data. Preserve unknown/reserved VMEM bits when valid. |
 | A-10 | Medium | Open | Add bounds validation to all public bank accessors and voice-index operations. |
@@ -91,7 +91,7 @@ Priority: Critical / High. Address these before release packaging.
 | E-02 | High | Open | Validate complete VED/BW input before writing converted output; report precise errors and avoid partial output files. |
 | E-03 | Medium | Open | Review filename sanitization, duplicate naming, and extension handling across supported operating systems. |
 | E-04 | Medium | Open | Verify bank export message count, ordering, payload lengths, and checksums against known-good Yamaha files. |
-| E-05 | Medium | Open | Fix file discovery to use true extension matching and exclude directories; avoid matching names that merely contain strings such as `.syx`. |
+| E-05 | Medium | Needs verification | Fix file discovery to use true extension matching and exclude directories; avoid matching names that merely contain strings such as `.syx`. |
 | E-06 | Medium | Open | Extract reusable, model-independent SysEx parsing primitives where useful, without destabilizing PSS-specific format handling. |
 
 # F. Tests, build, and release readiness
@@ -156,7 +156,31 @@ These are recorded as completed based on repository work documented before this 
 - No compiler, full application runtime, or hardware tests were performed as part of this review.
 - All unconfirmed review findings are explicitly marked **Needs verification** rather than treated as proven bugs.
 
-## How to continue
+### 2026-12-27 — First implementation batch
+
+Working branch: `midi-transport-rtmidi-evaluation`
+
+Implemented and committed the following source changes:
+
+- A-01: Replaced the defective hexadecimal conversion routine. It now recognizes zero, validates every hex digit, accepts whitespace/comma/semicolon separators and optional `0x` prefixes, rejects odd/short input, and leaves the destination stream unchanged on failure. Commit: `73374792ff960dfdee1f87e5b0943685aa94b080`.
+- A-03: Corrected `SameArrays` to compare lengths and every element, including the last. Removed the unnecessary `LazFileUtils` dependency from `untUtils` while replacing `ExtractFileNameOnly` with the RTL equivalent. Commit: `3a509c09f2dc68f2d844105209de751f621fa59d`.
+- A-04: Corrected random detune sign selection using `Random(2)`; changed the detune temporary to a signed integer so negative detune values are not wrapped into an unsigned byte. Commit: `bc0deef3edbc8a29feafc65d7b2d252dac2abf13`.
+- A-05: Corrected VED conversion to pass bank number 1 to the one-based `SysExVoiceToStream` API, producing bank 0 in the SysEx payload. Commit: `1f3e06fcc01999dc99fc4ea2689278003ba7f1db`.
+- A-06: Corrected received-voice handling so every successfully received voice refreshes the editor, not only voice 5. The selected bank is set before refreshing the GUI. Also check the VMEM loader result before accepting the received voice. Commit: `bc0deef3edbc8a29feafc65d7b2d252dac2abf13`.
+- A-07: Added stream bounds checks for raw and SysEx-encoded VMEM data, validates nibble values, checks the terminating F7 byte, and stages data locally so a failed load does not partially overwrite the current voice. Commit: `efd2e47c0ac3b7668ba70974e5f5f7571b630082`.
+- E-05: Changed SYX/VED/MBK/LIB discovery to match actual extensions case-insensitively and exclude directories. Also made directory path handling independent of a trailing delimiter. Commit: `3a509c09f2dc68f2d844105209de751f621fa59d`.
+- Added `tests/test_data_integrity.lpr` with regression checks for zero-containing SysEx, separators, 0x prefixes, invalid/odd/short hex input, destination preservation, array equality edge cases, and exact file-extension discovery. Commits: `d8b73d01d0b6276c39c1a88f647af0bc606bf072`, `f64c17bd7d38b3456edd947b501f176241c559e2`.
+- Updated `.github/workflows/portmidi-windows.yml` to run the new data-integrity test and trigger on changes to the relevant units/test. Commit: `099eb49fe16d4314bcb16e9642d8fb0d224952d2`.
+
+Verification status:
+- Changes are committed to the development branch.
+- Regression tests have been added to CI, but no corresponding GitHub Actions run or commit status was visible when checked. Do not mark the affected tasks Done yet.
+- No local `fpc` or `lazbuild` executable is available in this environment, so no local compile was possible.
+- No real PSS-780 hardware test has been performed.
+- A-02 checksum behavior remains untouched pending comparison with trusted Yamaha reference data.
+- The new VMEM loader currently validates length/nibbles/trailing F7 but full Yamaha header/checksum validation remains in A-09.
+
+# How to continue
 
 At the start of the next session:
 1. Read this file.
