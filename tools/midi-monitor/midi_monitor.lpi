@@ -15,7 +15,7 @@
         <Filename Value="midi_monitor"/>
       </Target>
       <SearchPaths>
-        <OtherUnitFiles Value="../../units"/>
+        <OtherUnitFiles Value="../../units;../../units/MIDI_Layer"/>
         <UnitOutputDirectory Value="lib/$(TargetCPU)-$(TargetOS)"/>
       </SearchPaths>
       <Linking>
