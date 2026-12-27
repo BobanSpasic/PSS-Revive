@@ -11,7 +11,7 @@ The first migration step is to route **Windows MIDI output through the same Port
 - Windows and Linux now use the same PortMidi output implementation.
 - MIDI input now uses a dedicated PortMidi polling worker or an application-owned RtMidi worker that manages RtMidi's native callback thread. Both deliver complete variable-length messages.
 - RtMidi output is implemented through the RtMidi C API as well, so the selected backend applies consistently to input and output.
-- Input short-message and SysEx events are queued to the LCL main thread before application callbacks execute. The worker thread never updates GUI controls.
+- Input short-message and SysEx events are queued to the LCL main thread before application callbacks execute. The worker thread never updates GUI controls. The short-message callback is now delivered reliably but remains a no-op in the application, as it was previously; the existing application behavior consumes received PSS SysEx voice dumps.
 - PortMidi and RtMidi are dynamically loaded optional libraries. The application offers only the backends whose shared libraries and required API symbols are available.
 - The old Windows Multimedia MIDI implementation remains in the repository as unused legacy code.
 - Windows can enable either or both backends by placing matching-architecture `portmidi.dll` and/or `rtmidi.dll` beside the executable. Build scripts are `scripts/build-portmidi-windows.ps1` and `scripts/build-rtmidi-windows.ps1`.
