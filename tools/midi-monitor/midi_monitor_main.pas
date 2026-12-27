@@ -203,7 +203,11 @@ begin
     FBackendBox.Items.Add('PortMidi');
   {$ENDIF}
   if RtMidiAvailable then
+    {$IFDEF WINDOWS}
+    FBackendBox.Items.Add('RtMidi / Windows Multimedia (' + RtMidiVersion + ')');
+  {$ELSE}
     FBackendBox.Items.Add('RtMidi (' + RtMidiVersion + ')');
+  {$ENDIF}
   if FBackendBox.Items.Count > 0 then FBackendBox.ItemIndex := 0;
 end;
 
