@@ -255,17 +255,15 @@ begin
 end;
 
 function RtMidiErrorText(Device: TRtMidiHandle): string;
-var
-  P: PChar;
 begin
-  P := nil;
-  if Device <> nil then
-  begin
-    if RtMidiUsesWrapper61 then P := PRtMidiWrapper61(Device)^.Msg
-    else P := PRtMidiWrapper6(Device)^.Msg;
-  end;
-  if P <> nil then Result := StrPas(P)
-  else Result := 'Unknown RtMidi error';
+  if Device = nil then
+    Result := 'RtMidi did not return a device handle'
+  else if not RtMidiDeviceOK(Device) then
+    // The RtMidi C wrapper's message pointer is not guaranteed to outlive
+    // the caught C++ exception. Do not dereference it after the call returns.
+    Result := 'RtMidi backend initialization or operation failed'
+  else
+    Result := '';
 end;
 
 function RtMidiCheck(Device: TRtMidiHandle; const Operation: string): Boolean;
