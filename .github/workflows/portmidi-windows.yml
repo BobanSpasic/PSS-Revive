@@ -15,6 +15,11 @@ on:
       - "units/untMidiInputThread.pas"
       - "units/PSSMidiTransport.pas"
       - "tests/test_portmidi_transport.lpr"
+      - "tests/test_data_integrity.lpr"
+      - "units/untSysExUtils.pas"
+      - "units/untUtils.pas"
+      - "units/untPSSx80Voice.pas"
+      - "units/untConversions.pas"
       - "tests/test_midi_backend_compile.lpr"
       - "tests/midi_monitor.lpr"
       - "midi/**"
@@ -53,6 +58,8 @@ jobs:
           mkdir -p build/pascal-test
           fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_portmidi_transport.lpr
           ./build/pascal-test/test_portmidi_transport
+          fpc -Fu./units -FU./build/pascal-test -FE./build/pascal-test tests/test_data_integrity.lpr
+          ./build/pascal-test/test_data_integrity
           fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
           ./build/pascal-test/test_midi_backend_compile
           fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/midi_monitor.lpr
