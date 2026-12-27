@@ -79,7 +79,6 @@ begin
   if not Assigned(FPSSx80Voice) or not Assigned(FPSSx80BankParams[aVoiceNr]) then
     Exit;
   FPSSx80Voice.Set_VMEM_Params(FPSSx80BankParams[aVoiceNr].Get_VMEM_Params);
-  FPSSx80Voice.SetVoiceName(FPSSx80BankParams[aVoiceNr].GetVoiceName);
   Result := True;
 end;
 
@@ -92,7 +91,6 @@ begin
   if not Assigned(FPSSx80Voice) or not Assigned(FPSSx80BankParams[aVoiceNr]) then
     Exit;
   FPSSx80BankParams[aVoiceNr].Set_VMEM_Params(FPSSx80Voice.Get_VMEM_Params);
-  FPSSx80BankParams[aVoiceNr].SetVoiceName(FPSSx80Voice.GetVoiceName);
   FPSSx80BankParams[aVoiceNr].FPSSx80_VCED_Params.BANK := aVoiceNr - 1;
   FPSSx80BankParams[aVoiceNr].FPSSx80_VMEM_Params.BANK := aVoiceNr - 1;
   Result := True;
