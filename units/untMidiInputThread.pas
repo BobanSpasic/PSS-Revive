@@ -451,12 +451,12 @@ begin
       Exit;
     end;
     rtmidi_in_set_callback(FRtDevice, @RtMidiInputCallback, Self);
+    FRtCallbackSet := True;
     if not RtMidiDeviceOK(FRtDevice) then
     begin
       SetOpenResult(False, RtMidiErrorText(FRtDevice));
       Exit;
     end;
-    FRtCallbackSet := True;
     SetOpenResult(True, '');
 
     // RtMidi owns the native input thread and calls RtMidiInputCallback for
