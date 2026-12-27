@@ -337,9 +337,19 @@ object frmMain: TfrmMain
         Height = 27
         Top = 56
         Width = 240
+        Style = csDropDownList
         ItemHeight = 0
         OnChange = cbMidiBackendChange
         TabOrder = 7
+      end
+      object btRefreshMidi: TButton
+        Left = 390
+        Height = 25
+        Top = 92
+        Width = 130
+        Caption = 'Refresh MIDI ports'
+        OnClick = btRefreshMidiClick
+        TabOrder = 8
       end
       object lbMidiIn: TLabel
         AnchorSideLeft.Control = cbMidiIn
