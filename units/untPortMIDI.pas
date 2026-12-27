@@ -20,6 +20,7 @@ type
     constructor Create; virtual;
     destructor Destroy; override;
     procedure Refresh; virtual; abstract;
+    procedure Close(const ADeviceIndex: integer); virtual; abstract;
     procedure CloseAll; virtual;
     function IsOpen(ADeviceIndex: integer): boolean;
     property Devices: TStringList read FDevices;
