@@ -19,14 +19,15 @@ backend-neutral transport responsibilities:
 
 No PortMidi or RtMidi library is statically linked. Install the runtime library
 for the backend you intend to use; the application can check
-`PortMidiAvailable`, `RtMidiAvailable`, or `RtMidiApiAvailable` at runtime. The explicit RtMidi API choices are CoreMIDI, ALSA Sequencer, and JACK; the automatic RtMidi option asks RtMidi to select its preferred compiled API.
+`PortMidiAvailable`, `RtMidiAvailable`, or `RtMidiApiAvailable` at runtime. The explicit supported RtMidi API choices are CoreMIDI and ALSA Sequencer; the automatic RtMidi option asks RtMidi to select its preferred supported compiled API. JACK remains experimental and is not currently exposed in the UI.
 
 ## MIDI input thread and GUI notification
 
 Create `TMidiInputReader` with the selected backend, device index, PortMidi
 device ID (use `pmNoDevice` for any RtMidi API), and event handlers. Select
-`mibCoreMidi`, `mibAlsa`, or `mibJack` to force that native API; `mibRtMidi`
-retains automatic API selection. Call
+`mibCoreMidi` or `mibAlsa` to force that native API; `mibRtMidi`
+retains automatic API selection. `mibJack` is reserved for future testing and
+currently reports unavailable. Call
 `StartAndWait` to start the worker and wait only for the port-open result.
 MIDI reception then continues on a background thread.
 
@@ -163,8 +164,8 @@ end;
 
 `PSSMidiTransport` is the recommended unified facade. It uses PortMidi for
 `mibPortMidi` and the selected RtMidi API for `mibRtMidi`, `mibCoreMidi`,
-`mibAlsa`, or `mibJack`. `TRtMidiOutput.Create` also accepts an optional API
-identifier (0 = automatic, 1 = CoreMIDI, 2 = ALSA, 3 = JACK) for lower-level
+`mibAlsa`. `TRtMidiOutput.Create` also accepts an optional API
+identifier (0 = automatic, 1 = CoreMIDI, 2 = ALSA; 3 = JACK is experimental) for lower-level
 use.
 
 ## Build and dependencies
