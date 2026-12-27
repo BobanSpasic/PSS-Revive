@@ -173,7 +173,7 @@ type
     function GetChecksum: integer;
     function GetVoiceName: string;
     procedure SetVoiceName(aVoiceName: string);
-    procedure SysExVoiceToStream(aBankNr: byte; var aStream: TMemoryStream);
+    procedure SysExVoiceToStream(aBankNr: integer; var aStream: TMemoryStream);
     function CalculateHash: string;
     function Unk_Param: boolean;
   end;
@@ -484,8 +484,10 @@ begin
   end;
 end;
 
-procedure TPSSx80VoiceContainer.SysExVoiceToStream(aBankNr: byte; var aStream: TMemoryStream);
+procedure TPSSx80VoiceContainer.SysExVoiceToStream(aBankNr: integer; var aStream: TMemoryStream);
 begin
+  if (aBankNr < 1) or (aBankNr > 5) then
+    raise ERangeError.Create('PSS-x80 bank number must be between 1 and 5');
   aStream.Clear;
   aStream.Position := 0;
   aStream.WriteByte($F0);
