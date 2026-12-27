@@ -14,6 +14,8 @@ function RtMidiApiForBackend(ABackend: TMidiInputBackend): LongInt;
 function MidiBackendAvailable(ABackend: TMidiInputBackend): Boolean;
 function MidiBackendDisplayName(ABackend: TMidiInputBackend): string;
 function MidiBackendFromName(const AName: string): TMidiInputBackend;
+
+type
   TOnMidiInData = procedure(const ADeviceIndex: integer;
     const AStatus, AData1, AData2: byte) of object;
   TOnSysExData = procedure(const ADeviceIndex: integer;
