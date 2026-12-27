@@ -172,6 +172,15 @@ begin
   begin
     UnloadLibrary(RtMidiLibrary);
     RtMidiLibrary := dynlibs.NilHandle;
+    rtmidi_in_create_default := nil; rtmidi_in_free := nil;
+    rtmidi_in_get_port_count := nil; rtmidi_in_get_port_name := nil;
+    rtmidi_open_port := nil; rtmidi_close_port := nil;
+    rtmidi_in_ignore_types := nil; rtmidi_in_get_message := nil;
+    rtmidi_in_set_callback := nil; rtmidi_in_cancel_callback := nil;
+    rtmidi_out_create_default := nil; rtmidi_out_free := nil;
+    rtmidi_out_get_port_count := nil; rtmidi_out_get_port_name := nil;
+    rtmidi_out_send_message := nil; rtmidi_get_compiled_api := nil;
+    rtmidi_get_version := nil;
   end
   else
   begin
