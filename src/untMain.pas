@@ -616,7 +616,7 @@ begin
             try
               cbMidiIn.Items.Add(RtMidiPortName(D, I));
             except
-              on E: Exception do frmMIDILog.InLog('RtMidi port enumeration: ' + E.Message);
+              on E: Exception do if Assigned(frmMIDILog) then frmMIDILog.InLog('RtMidi port enumeration: ' + E.Message);
             end;
       end;
     finally
@@ -717,12 +717,12 @@ begin
     @Self.OnMidiInData, @Self.OnSysExData, @Self.OnMidiInputError);
   if FMidiReader.StartAndWait then
   begin
-    frmMIDILog.InLog('Opened ' + cbMidiBackend.Text + ' input: ' + FMidiIn);
+    if Assigned(frmMIDILog) then frmMIDILog.InLog('Opened ' + cbMidiBackend.Text + ' input: ' + FMidiIn);
     FMidiIsActive := True;
   end
   else
   begin
-    frmMIDILog.InLog('Could not open MIDI input: ' + FMidiReader.ErrorText);
+    if Assigned(frmMIDILog) then frmMIDILog.InLog('Could not open MIDI input: ' + FMidiReader.ErrorText);
     FreeAndNil(FMidiReader);
     FMidiInInt := -1;
     cbMidiIn.ItemIndex := -1;
@@ -745,7 +745,7 @@ begin
     if Err <> pmNoError then
     begin
       FLastMidiError := MidiErrorText(Err);
-      frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
+      if Assigned(frmMIDILog) then frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
       FMidiOutInt := -1;
       cbMidiOut.ItemIndex := -1;
       Exit;
@@ -757,13 +757,13 @@ begin
     begin
       if Assigned(FRtMidiOutput) then FLastMidiError := FRtMidiOutput.ErrorText
       else FLastMidiError := 'RtMidi is not available';
-      frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
+      if Assigned(frmMIDILog) then frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
       FMidiOutInt := -1;
       cbMidiOut.ItemIndex := -1;
       Exit;
     end;
   end;
-  frmMIDILog.OutLog('Opened ' + cbMidiBackend.Text + ' output: ' + FMidiOut);
+  if Assigned(frmMIDILog) then frmMIDILog.OutLog('Opened ' + cbMidiBackend.Text + ' output: ' + FMidiOut);
   FMidiIsActive := True;
 end;
 
