@@ -8,15 +8,15 @@ on:
     paths:
       - "scripts/build-portmidi-windows.ps1"
       - "scripts/build-rtmidi-windows.ps1"
-      - "units/untPortMIDI.pas"
-      - "units/untPortMidiDyn.pas"
-      - "units/untRtMidiAPI.pas"
-      - "units/untRtMidiOutput.pas"
-      - "units/untMidiInputThread.pas"
-      - "units/untMidiDeviceEnumerator.pas"
+      - "units/MIDI_Layer/untPortMIDI.pas"
+      - "units/MIDI_Layer/untPortMidiDyn.pas"
+      - "units/MIDI_Layer/untRtMidiAPI.pas"
+      - "units/MIDI_Layer/untRtMidiOutput.pas"
+      - "units/MIDI_Layer/untMidiInputThread.pas"
+      - "units/MIDI_Layer/untMidiDeviceEnumerator.pas"
       - "tools/midi-monitor/**"
       - "docs/MIDI_BACKENDS.md"
-      - "units/PSSMidiTransport.pas"
+      - "units/MIDI_Layer/PSSMidiTransport.pas"
       - "tests/test_portmidi_transport.lpr"
       - "tests/test_data_integrity.lpr"
       - "units/untSysExUtils.pas"
@@ -28,7 +28,7 @@ on:
       - "units/untConversions.pas"
       - "tests/test_midi_backend_compile.lpr"
       - "tests/midi_monitor.lpr"
-      - "midi/**"
+      - "units/MIDI_Layer/**"
       - "src/untMain.pas"
       - "src/prPSS_Revive.lpi"
       - ".github/workflows/portmidi-windows.yml"
@@ -49,7 +49,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import pathlib, xml.etree.ElementTree as ET
-          package = pathlib.Path('midi/PSSMidiTransport.lpk')
+          package = pathlib.Path('units/MIDI_Layer/PSSMidiTransport.lpk')
           root = ET.parse(package).getroot()
           entries = root.findall('.//Files/*/Filename')
           assert entries, 'package contains no units'
@@ -62,13 +62,13 @@ jobs:
       - name: Compile and run transport validation tests
         run: |
           mkdir -p build/pascal-test
-          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_portmidi_transport.lpr
+          fpc -Fu./units -Fu./units/MIDI_Layer -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_portmidi_transport.lpr
           ./build/pascal-test/test_portmidi_transport
-          fpc -Fu./units -FU./build/pascal-test -FE./build/pascal-test tests/test_data_integrity.lpr
+          fpc -Fu./units -Fu./units/MIDI_Layer -FU./build/pascal-test -FE./build/pascal-test tests/test_data_integrity.lpr
           ./build/pascal-test/test_data_integrity
-          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
+          fpc -Fu./units -Fu./units/MIDI_Layer -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
           ./build/pascal-test/test_midi_backend_compile
-          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/midi_monitor.lpr
+          fpc -Fu./units -Fu./units/MIDI_Layer -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/midi_monitor.lpr
           ./build/pascal-test/midi_monitor --help
           git clone --depth 1 --branch 6.1.0 https://github.com/thestk/rtmidi.git build/rtmidi-source
           cmake -S build/rtmidi-source -B build/rtmidi-linux -DBUILD_SHARED_LIBS=ON -DRTMIDI_API_ALSA=ON -DRTMIDI_API_JACK=OFF -DRTMIDI_API_CORE=OFF -DRTMIDI_API_WINMM=OFF -DRTMIDI_INSTALL=OFF
@@ -166,9 +166,9 @@ jobs:
         shell: bash
         run: |
           mkdir -p build/pascal-test
-          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_portmidi_transport.lpr
-          fpc -Fu./units -FU./build/pascal-test -FE./build/pascal-test tests/test_data_integrity.lpr
-          fpc -Fu./units -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
+          fpc -Fu./units -Fu./units/MIDI_Layer -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_portmidi_transport.lpr
+          fpc -Fu./units -Fu./units/MIDI_Layer -FU./build/pascal-test -FE./build/pascal-test tests/test_data_integrity.lpr
+          fpc -Fu./units -Fu./units/MIDI_Layer -Fu./ext_units -FU./build/pascal-test -FE./build/pascal-test tests/test_midi_backend_compile.lpr
           if [ "${{ runner.os }}" = "Linux" ]; then
             LD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$LD_LIBRARY_PATH" ./build/pascal-test/test_portmidi_transport
             LD_LIBRARY_PATH="$PWD/build/rtmidi-install/lib:$LD_LIBRARY_PATH" ./build/pascal-test/test_data_integrity
