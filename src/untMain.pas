@@ -19,7 +19,7 @@ uses
   Grids, Spin, atshapeline, ECEditBtns, ECLink, ECSlider, ECSpinCtrls, Types,
   LCLIntf, LazFileUtils, LCLType, MaskEdit, Buttons, AdvLed, LazUTF8,
   TAGraph, TASeries, TAGUIConnectorBGRA, Math, SyncObjs, VersionSupport,
-  untPortMIDI, untPortMidiDyn, untRtMidiAPI, untRtMidiOutput, untMidiInputThread
+  untPortMIDI, untPortMidiDyn, untRtMidiAPI, untMidiInputThread, PSSMidiTransport
   , untPSSx80Voice, untPSSx80Bank, untSQLProxy, untUtils, untPSSx80Utils,
   untMiniINI, untPopUp, untVMEM_View, untLog, untConversions;
 
@@ -259,7 +259,7 @@ type
   private
     FCriticalSection: TCriticalSection;
     FMidiReader: TMidiInputReader;
-    FRtMidiOutput: TRtMidiOutput;
+    FMidiOutput: TMidiOutputTransport;
     FMidiBackend: TMidiInputBackend;
     FLoadingMidiSettings: Boolean;
     FLastMidiError: string;
@@ -580,8 +580,7 @@ end;
 
 procedure TfrmMain.CloseMidiOutput;
 begin
-  if Assigned(FRtMidiOutput) then FRtMidiOutput.Close;
-  if PortMidiAvailable then untPortMIDI.MidiOutput.CloseAll;
+  if Assigned(FMidiOutput) then FMidiOutput.Close;
   FMidiOutInt := -1;
   FMidiOut := '';
 end;
@@ -593,15 +592,13 @@ var
 begin
   StopMidiInput;
   CloseMidiOutput;
+  FreeAndNil(FMidiOutput);
   cbMidiIn.Items.Clear;
   cbMidiOut.Items.Clear;
-
   if FMidiBackend = mibPortMidi then
   begin
     untPortMIDI.MidiInput.Refresh;
-    untPortMIDI.MidiOutput.Refresh;
     cbMidiIn.Items.Assign(untPortMIDI.MidiInput.Devices);
-    cbMidiOut.Items.Assign(untPortMIDI.MidiOutput.Devices);
   end
   else if RtMidiAvailable then
   begin
@@ -621,9 +618,13 @@ begin
     finally
       if D <> nil then rtmidi_in_free(D);
     end;
-    if not Assigned(FRtMidiOutput) then FRtMidiOutput := TRtMidiOutput.Create;
-    FRtMidiOutput.Refresh;
-    cbMidiOut.Items.Assign(FRtMidiOutput.Devices);
+  end;
+  if ((FMidiBackend = mibPortMidi) and PortMidiAvailable) or
+    ((FMidiBackend = mibRtMidi) and RtMidiAvailable) then
+  begin
+    FMidiOutput := TMidiOutputTransport.Create(FMidiBackend);
+    FMidiOutput.Refresh;
+    cbMidiOut.Items.Assign(FMidiOutput.Devices);
   end;
 end;
 
@@ -639,39 +640,29 @@ begin
     FLastMidiError := 'No MIDI output selected';
     Exit(pmInvalidDeviceId);
   end;
-  if FMidiBackend = mibPortMidi then
+  if Assigned(FMidiOutput) and FMidiOutput.SendSysEx(AStream) then
   begin
-    Result := untPortMIDI.MidiOutput.SendSysEx(FMidiOutInt, AStream);
-    FLastMidiError := MidiErrorText(Result);
+    Result := pmNoError;
+    FLastMidiError := '';
   end
   else
   begin
-    if Assigned(FRtMidiOutput) and FRtMidiOutput.SendSysEx(AStream) then
-      Result := pmNoError
-    else
-    begin
-      Result := pmHostError;
-      if Assigned(FRtMidiOutput) then FLastMidiError := FRtMidiOutput.ErrorText
-      else FLastMidiError := 'RtMidi output is not available';
-    end;
+    Result := pmHostError;
+    if Assigned(FMidiOutput) then FLastMidiError := FMidiOutput.ErrorText
+    else FLastMidiError := 'MIDI output transport is not available';
   end;
 end;
 
 procedure TfrmMain.SendMidiShort(AStatus, AData1, AData2: Byte);
-var
-  Err: TPmError;
 begin
   if FMidiOutInt < 0 then Exit;
-  if FMidiBackend = mibPortMidi then
+  if (not Assigned(FMidiOutput)) or
+    (not FMidiOutput.SendShort(AStatus, AData1, AData2)) then
   begin
-    Err := untPortMIDI.MidiOutput.SendShort(FMidiOutInt, AStatus, AData1, AData2);
-    if Err <> pmNoError then FLastMidiError := MidiErrorText(Err);
+    if Assigned(FMidiOutput) then FLastMidiError := FMidiOutput.ErrorText
+    else FLastMidiError := 'MIDI output transport is not available';
   end
-  else if Assigned(FRtMidiOutput) then
-  begin
-    if not FRtMidiOutput.SendShort(AStatus, AData1, AData2) then
-      FLastMidiError := FRtMidiOutput.ErrorText;
-  end;
+  else FLastMidiError := '';
 end;
 
 procedure TfrmMain.cbMidiBackendChange(Sender: TObject);
@@ -733,38 +724,20 @@ begin
 end;
 
 procedure TfrmMain.cbMidiOutChange(Sender: TObject);
-var
-  Err: TPmError;
 begin
   Unused(Sender);
   CloseMidiOutput;
   if cbMidiOut.ItemIndex < 0 then Exit;
-
   FMidiOut := cbMidiOut.Text;
   FMidiOutInt := cbMidiOut.ItemIndex;
-  if FMidiBackend = mibPortMidi then
+  if (not Assigned(FMidiOutput)) or (not FMidiOutput.Open(FMidiOutInt)) then
   begin
-    Err := untPortMIDI.MidiOutput.Open(FMidiOutInt);
-    if Err <> pmNoError then
-    begin
-      FLastMidiError := MidiErrorText(Err);
-      if Assigned(frmMIDILog) then frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
-      FMidiOutInt := -1;
-      cbMidiOut.ItemIndex := -1;
-      Exit;
-    end;
-  end
-  else
-  begin
-    if (not Assigned(FRtMidiOutput)) or (not FRtMidiOutput.Open(FMidiOutInt)) then
-    begin
-      if Assigned(FRtMidiOutput) then FLastMidiError := FRtMidiOutput.ErrorText
-      else FLastMidiError := 'RtMidi is not available';
-      if Assigned(frmMIDILog) then frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
-      FMidiOutInt := -1;
-      cbMidiOut.ItemIndex := -1;
-      Exit;
-    end;
+    if Assigned(FMidiOutput) then FLastMidiError := FMidiOutput.ErrorText
+    else FLastMidiError := 'MIDI output transport is not available';
+    if Assigned(frmMIDILog) then frmMIDILog.OutLog('Could not open MIDI output: ' + FLastMidiError);
+    FMidiOutInt := -1;
+    cbMidiOut.ItemIndex := -1;
+    Exit;
   end;
   if Assigned(frmMIDILog) then frmMIDILog.OutLog('Opened ' + cbMidiBackend.Text + ' output: ' + FMidiOut);
 end;
@@ -883,7 +856,7 @@ begin
   Unused(CloseAction);
   StopMidiInput;
   CloseMidiOutput;
-  FreeAndNil(FRtMidiOutput);
+  FreeAndNil(FMidiOutput);
   FreeAndNil(FCriticalSection);
   FTmpVoice.Free;
   FEditVoice.Free;
@@ -969,7 +942,7 @@ begin
   FMidiIn := '';
   FMidiOut := '';
   FMidiReader := nil;
-  FRtMidiOutput := nil;
+  FMidiOutput := nil;
   FLoadingMidiSettings := False;
   FLastMidiError := '';
 
