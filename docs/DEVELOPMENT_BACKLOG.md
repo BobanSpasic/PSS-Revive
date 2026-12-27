@@ -236,6 +236,12 @@ Verification status:
 - B-01 needs stress tests and concurrency/lifecycle verification; limits are currently constants (4096 events, 16 MiB queued SysEx, 1 MiB per message, 30-second incomplete-message timeout).
 - C-03 is substantially improved but still needs a database integration test, and the GUI grid exception path should be exercised under Lazarus.
 
+## Repository branch-safety correction — 2026-12-27
+
+- One regression-test file was briefly committed to `main` by an update operation that omitted its branch argument. This was caught during branch comparison and the file was immediately removed from `main` in commit `b5af5297ff87a0f4aa6457090d87cbce361a8a2d`.
+- Verified afterward that `main` no longer contains `tests/test_data_integrity.lpr` or `docs/DEVELOPMENT_BACKLOG.md`, and that its `untSysExUtils.pas`, `untUtils.pas`, `untMain.pas`, `untPSSx80Voice.pas`, and `untSQLProxy.pas` remain at their original file contents.
+- The add/remove commits remain in the historical main-branch log, but the current main tree has been restored for the affected path. All subsequent writes explicitly specify `midi-transport-rtmidi-evaluation`.
+
 # How to continue
 
 At the start of the next session:
